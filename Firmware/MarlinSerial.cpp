@@ -36,6 +36,9 @@ uint8_t selectedSerialPort = 0;
 
 FORCE_INLINE void store_char(unsigned char c)
 {
+#ifdef VERTEX_XL
+  if (selectedSerialPort == 0 && lcd_remote_receive(c)) return;
+#endif
   int i = (unsigned int)(rx_buffer.head + 1) % RX_BUFFER_SIZE;
 
   // if we should be storing the received character into the location

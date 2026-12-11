@@ -5,7 +5,15 @@
 #define BED_ZERO_REF_X (- 22.f + X_PROBE_OFFSET_FROM_EXTRUDER) // -22 + 23 = 1
 #define BED_ZERO_REF_Y (- 0.6f + Y_PROBE_OFFSET_FROM_EXTRUDER + 4.f) // -0.6 + 5 + 4 = 8.4
 
-#ifdef HEATBED_V2
+#ifdef VERTEX_XL
+
+#define BED_ZERO_REF_Y_CS (-0.6f + Y_PROBE_OFFSET_FROM_EXTRUDER + 17.f)
+#define BED_X0 (MESH_BED_X0_CS - BED_ZERO_REF_X)
+#define BED_Y0 (MESH_BED_Y0_CS - BED_ZERO_REF_Y_CS)
+#define BED_Xn (MESH_BED_XN_CS - BED_ZERO_REF_X)
+#define BED_Yn (MESH_BED_YN_CS - BED_ZERO_REF_Y_CS)
+
+#elif defined(HEATBED_V2)
 
 #define BED_X0 (2.f - BED_ZERO_REF_X) //1
 #define BED_Y0 (9.4f - BED_ZERO_REF_Y) //1
@@ -23,6 +31,13 @@
 
 constexpr float x_mesh_density = (BED_Xn - BED_X0) / (MESH_NUM_X_POINTS - 1);
 constexpr float y_mesh_density = (BED_Yn - BED_Y0) / (MESH_NUM_Y_POINTS - 1);
+
+// Follow the larger XL bed between mesh nodes without long straight Z chords.
+#ifdef VERTEX_XL
+constexpr float mesh_max_segment_length = 5.f;
+#else
+constexpr float mesh_max_segment_length = 30.f;
+#endif
 
 // Exact positions of the print head above the bed reference points, in the world coordinates.
 // The world coordinates match the machine coordinates only in case, when the machine
@@ -176,7 +191,8 @@ enum BedSkewOffsetDetectionResultType : int8_t {
 	BED_SKEW_OFFSET_DETECTION_SKEW_EXTREME		= 2   //!< Extremely skewed.
 };
 
-bool find_bed_induction_sensor_point_z(float minimum_z = -10.f, uint8_t n_iter = 3, int verbosity_level = 0);
+constexpr bool valid_probe_count(uint8_t count) { return count >= 1 && count <= 10; }
+bool find_bed_induction_sensor_point_z(float minimum_z = -10.f, uint8_t n_iter = 3, int verbosity_level = 0, bool robust = false);
 BedSkewOffsetDetectionResultType find_bed_induction_sensor_point_xy(int verbosity_level = 0);
 void go_home_with_z_lift();
 
@@ -216,3 +232,6 @@ extern bool sample_z();
 extern void mbl_settings_init();
 extern bool mbl_point_measurement_valid(uint8_t ix, uint8_t iy);
 extern void mbl_magnet_elimination();
+#ifdef VERTEX_XL
+void pause_bed_for_probe();
+#endif

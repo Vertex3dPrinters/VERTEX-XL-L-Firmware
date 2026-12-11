@@ -120,6 +120,9 @@ typedef struct {
   uint16_t segment_idx;             // The index of the for loop that generates segments
   uint16_t gcode_feedrate;          // Default and/or move feedrate
   uint16_t sdlen;                   // Length of the Gcode instruction
+#ifdef VERTEX_XL
+  float trace_z; // Keep existing field offsets; record logical height before compensation.
+#endif
 } block_t;
 
 #ifdef LIN_ADVANCE

@@ -181,6 +181,13 @@ def generateFont():
     f = open(os.path.join(sys.path[0], "../../Firmware/FontTable.h"), "w", encoding='utf8')
     for index in range(len(FONT_TABLE)):
         f.write(generateLineInTable(index, CharList) + '\n')
+    assert len(FONT_TABLE)==74, 'Update the progress glyph indices when extending the alphabet'
+    for columns in range(1, 6):
+        mask = (0x1f << (5-columns)) & 0x1f
+        col_byte = 0x7f if mask & 1 else 0
+        nibble = mask >> 1
+        pair = nibble * 0x11
+        f.write(f"{{0x{col_byte:02X}, {{0x{pair:02X}, 0x{pair:02X}, 0x{pair:02X}, 0x{nibble << 4:02X}, }}, '|'}}, // index=0x{0xc9+columns:02X}, {columns}/5 block (5x7)\n")
     f.close()
 
 def main():

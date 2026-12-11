@@ -1,0 +1,62 @@
+{
+  "en": {
+    "name": "English",
+    "lookups": 426,
+    "menu": {
+      "Support": "Support",
+      "Calibration": "Calibration",
+      "Load filament": "Load filament",
+      "Unload filament": "Unload filament",
+      "Print from SD": "Print from SD",
+      "Preheat": "Preheat",
+      "Settings": "Settings",
+      "Main": "Main",
+      "Back": "Back"
+    }
+  },
+  "es": {
+    "name": "Espanol",
+    "lookups": 426,
+    "menu": {
+      "Support": "Soporte",
+      "Calibration": "Calibración",
+      "Load filament": "Introducir fil.",
+      "Unload filament": "Descarga fil.",
+      "Print from SD": "Menu tarjeta SD",
+      "Preheat": "Precalentar",
+      "Settings": "Configuración",
+      "Main": "Menu principal",
+      "Back": "Atrás"
+    }
+  },
+  "cs": {
+    "name": "Cestina",
+    "lookups": 426,
+    "menu": {
+      "Support": "Podpora",
+      "Calibration": "Kalibrace",
+      "Load filament": "Zavést filament",
+      "Unload filament": "Vyjmout filament",
+      "Print from SD": "Tisk z SD",
+      "Preheat": "Předehřev",
+      "Settings": "Nastavení",
+      "Main": "Hlavní nabídka",
+      "Back": "Zpět"
+    }
+  },
+  "pl": {
+    "name": "Polski",
+    "lookups": 426,
+    "menu": {
+      "Support": "Wsparcie",
+      "Calibration": "Kalibracja",
+      "Load filament": "Ładowanie fil.",
+      "Unload filament": "Wyładuj filament",
+      "Print from SD": "Druk z karty SD",
+      "Preheat": "Grzanie",
+      "Settings": "Ustawienia",
+      "Main": "Menu główne",
+      "Back": "Wstecz"
+    }
+  }
+}

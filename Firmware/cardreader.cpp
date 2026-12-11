@@ -9,6 +9,7 @@
 #include "Prusa_farm.h"
 #include "power_panic.h"
 #include "stopwatch.h"
+#include "xl_print.h"
 
 #ifdef SDSUPPORT
 
@@ -261,6 +262,13 @@ void CardReader::startFileprint()
 {
   if(mounted)
   {
+#ifdef VERTEX_XL
+    if (!sdpos && !file_subcall_ctr) {
+      xl_soak_reset();
+      xl_reset_status_cycle();
+      SERIAL_PROTOCOLLNPGM("XL_PATH:BEGIN");
+    }
+#endif
     sdprinting = true;
     SetPrinterState(PrinterState::IsSDPrinting); //set printer state to hide LCD menu
 	#ifdef SDCARD_SORT_ALPHA
@@ -995,6 +1003,9 @@ void CardReader::flush_presort() {
 
 void CardReader::printingHasFinished()
 {
+#ifdef VERTEX_XL
+    const bool was_printing = sdprinting;
+#endif
     st_synchronize();
     file.close();
 
@@ -1008,6 +1019,12 @@ void CardReader::printingHasFinished()
     else
     {
       sdprinting = false;
+#ifdef VERTEX_XL
+      if (was_printing) {
+        xl_park_finished();
+        SERIAL_PROTOCOLLNPGM("XL_PATH:END");
+      }
+#endif
       SetPrinterState(PrinterState::SDPrintingFinished); //set printer state to show LCD menu after finished SD print
       if(SD_FINISHED_STEPPERRELEASE)
       {

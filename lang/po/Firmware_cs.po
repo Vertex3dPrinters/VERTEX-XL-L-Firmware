@@ -2600,6 +2600,108 @@ msgstr "Není vložen filament. Tisk zrušen."
 msgid "Z calibration recommended. Run it now?"
 msgstr "Doporučujeme kalibraci osy Z. Spustit nyní?"
 
+#. MSG_XL_THERM_CHECK_X c=20 r=1
+#: ../../Firmware/messages.cpp:459
+msgid "X thermistor check"
+msgstr "Test termistoru X"
+
+#. MSG_XL_THERM_CHECK_Y c=20 r=1
+#: ../../Firmware/messages.cpp:460
+msgid "Y thermistor check"
+msgstr "Test termistoru Y"
+
+#. MSG_XL_THERM_MAXTEMP c=20 r=1
+#: ../../Firmware/messages.cpp:461
+#: ../../Firmware/xl_sensor_diagnostics.cpp:142
+msgid "MAXTEMP - no motion"
+msgstr "MAXTEMP: bez pohybu"
+
+#. MSG_XL_THERM_SKIPPED c=20 r=1
+#: ../../Firmware/messages.cpp:462
+msgid "Thermistor skipped"
+msgstr "Test term. vynechán"
+
+#. MSG_XL_THERM_BED_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:463
+msgid "Bed thermistor fault"
+msgstr "Chyba term. podložky"
+
+#. MSG_XL_THERM_HOTEND_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:464
+msgid "Hotend therm. fault"
+msgstr "Chyba term. hotendu"
+
+#. MSG_XL_THERM_UNSTABLE c=20 r=1
+#: ../../Firmware/messages.cpp:465
+msgid "Thermistor unstable"
+msgstr "Termistor nestabilní"
+
+#. MSG_XL_THERM_X_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:466
+msgid "X thermistor fault"
+msgstr "Chyba termistoru X"
+
+#. MSG_XL_THERM_Y_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:467
+msgid "Y thermistor fault"
+msgstr "Chyba termistoru Y"
+
+#. MSG_XL_THERM_ADC_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:468
+msgid "Thermistors/ADC err"
+msgstr "Chyba term./ADC"
+
+#. MSG_XL_THERM_NOT_REPRODUCED c=20 r=1
+#: ../../Firmware/messages.cpp:469
+msgid "Fault not reproduced"
+msgstr "Chyba se neopakuje"
+
+#. MSG_XL_THERM_LOW_TEMP c=20 r=1
+#: ../../Firmware/messages.cpp:470
+msgid "Low temp / therm."
+msgstr "Nízká tepl. / term."
+
+#. MSG_XL_THERM_PREPARE c=20 r=1
+#: ../../Firmware/messages.cpp:471
+#: ../../Firmware/xl_sensor_diagnostics.cpp:173
+msgid "Thermistors check"
+msgstr "Test termistorů"
+
+#. MSG_XL_THERM_OK c=20 r=1
+#: ../../Firmware/messages.cpp:472
+msgid "Thermistors check OK"
+msgstr "Termistory OK"
+
+#. MSG_XL_THERM_ABORTED c=20 r=1
+#: ../../Firmware/messages.cpp:473
+msgid "Therm. check aborted"
+msgstr "Test přerušen"
+
+#. MSG_XL_BED_SOAK c=20 r=1
+msgid "Bed heat soak"
+msgstr "Ustaleni teploty"
+
+#. MSG_TM_CAL c=20 r=4
+msgid "Thermal model calibration takes approximately 12 minutes."
+msgstr "Kalibrace tepelneho modelu trva asi 12 minut."
+
+#. MSG_WIZARD_WELCOME c=20 r=7
+msgid ""
+"Hi, I am your Vertex XL printer. Would you like me to guide you through the "
+"setup process?"
+msgstr "Jsem vase Vertex XL. Chcete provest nastavenim?"
+
+#. MSG_WIZARD_WELCOME_SHIPPING c=20 r=12
+msgid ""
+"Hi, I am your Vertex XL printer. I will guide you through a short setup "
+"process, in which the Z-axis will be calibrated. Then, you will be ready to "
+"print."
+msgstr "Jsem vase Vertex XL. Zkalibrujeme osu Z. Pak muzete tisknout."
+
+#. MSG_NOZZLE_CNG_READ_HELP c=20 r=4
+msgid "Follow your hotend's instructions before changing the nozzle."
+msgstr "Pred vymenou trysky postupujte podle pokynu k hotendu."
+
 #~ msgid "Remove old filament and press the knob to start loading new filament."
 #~ msgstr "Vyjmete stary filament a stisknete tlacitko pro zavedeni noveho."
 

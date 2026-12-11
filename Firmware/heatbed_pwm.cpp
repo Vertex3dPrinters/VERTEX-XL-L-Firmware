@@ -1,5 +1,6 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
+#include "Configuration.h"
 
 // All this is about silencing the heat bed, as it behaves like a loudspeaker.
 // Basically, we want the PWM heating switched at 30Hz (or so) which is a well ballanced
@@ -65,7 +66,7 @@ enum class States : uint8_t {
 ///! Inner states of the finite automaton
 static States state = States::ZERO_START;
 
-bool bedPWMDisabled = 0;
+volatile bool bedPWMDisabled = 0;
 
 ///! Fast PWM counter is used in the RISE and FALL states (62.5kHz)
 static uint8_t slowCounter = 0;
@@ -143,8 +144,14 @@ ISR(TIMER0_OVF_vect)          // timer compare interrupt service routine
 		break;
 	case States::ONE:             // state ONE - we'll either stay in ONE or change to FALL
 		OCR0B = 255;
+#ifndef VERTEX_XL
 		if (bedPWMDisabled) return; // stay in the ON state and do not change the output pin
+#endif
 		slowCounter += slowInc;   // this does software timer_clk/256 or less
+#ifdef VERTEX_XL
+        // XL probing must always use zero bed current, including at full PID duty.
+        if (!bedPWMDisabled) {
+#endif
 		if( slowCounter < pwm ){
 			return;
 		}
@@ -152,6 +159,9 @@ ISR(TIMER0_OVF_vect)          // timer compare interrupt service routine
 			// if slowInc==2, soft_pwm == 251 will be the first to do short drops to zero. 252 will keep full heating
 			return;           // want full duty for the next ONE cycle again - so keep on heating and just wait for the next timer ovf
 		}
+#ifdef VERTEX_XL
+        }
+#endif
 		// otherwise moving towards FALL
 		state=States::FALL;
 		fastCounter = fastMax - 1;// we'll do 16-1 cycles of RISE

@@ -143,6 +143,13 @@ static bool check_z_endstop = false;
 static bool z_endstop_invert = false;
 
 volatile long count_position[NUM_AXIS] = { 0, 0, 0, 0};
+#ifdef VERTEX_XL
+#include "xl_path.h"
+volatile bool xl_path_enabled = false;
+XlPathQueue xl_path_queue;
+static int32_t xl_path_start_e;
+static bool xl_path_armed;
+#endif
 volatile signed char count_direction[NUM_AXIS] = { 1, 1, 1, 1};
 
 #ifdef LIN_ADVANCE
@@ -388,6 +395,10 @@ FORCE_INLINE void stepper_next_block()
     if (current_block->flag & BLOCK_FLAG_E_RESET) {
         count_position[E_AXIS] = 0;
     }
+#ifdef VERTEX_XL
+    xl_path_armed=xl_path_enabled;
+    xl_path_start_e=count_position[E_AXIS];
+#endif
 
     if (current_block->flag & BLOCK_FLAG_DDA_LOWRES) {
       const int16_t value = -(current_block->step_event_count.lo >> 1);
@@ -947,6 +958,12 @@ FORCE_INLINE void isr() {
 
     // If current block is finished, reset pointer
     if (step_events_completed.wide >= current_block->step_event_count.wide) {
+#ifdef VERTEX_XL
+      if (xl_path_enabled && xl_path_armed) {
+        int32_t e = count_position[E_AXIS]-xl_path_start_e;
+        xl_path_queue.push(count_position[X_AXIS], count_position[Y_AXIS], current_block->trace_z, e, count_position[Z_AXIS]);
+      }
+#endif
       current_block = NULL;
       plan_discard_current_block();
     }

@@ -14,6 +14,10 @@ extern FILE _lcdout;
 
 extern void lcd_init(void);
 
+#ifdef VERTEX_XL
+bool lcd_mirror_report();
+#endif
+
 extern void lcd_refresh(void);
 
 extern void lcd_refresh_noclear(void);

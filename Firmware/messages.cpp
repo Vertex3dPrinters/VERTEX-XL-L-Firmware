@@ -137,8 +137,16 @@ const char MSG_WIZARD_CALIBRATION_FAILED[] PROGMEM_I1 = ISTR("Please check our h
 const char MSG_WIZARD_DONE[] PROGMEM_I1 = ISTR("All is done. Happy printing!"); ////MSG_WIZARD_DONE c=20 r=3
 const char MSG_WIZARD_HEATING[] PROGMEM_I1 = ISTR("Preheating nozzle. Please wait."); ////MSG_WIZARD_HEATING c=20 r=3
 const char MSG_WIZARD_QUIT[] PROGMEM_I1 = ISTR("You can always resume the Wizard from Calibration -> Wizard."); ////MSG_WIZARD_QUIT c=20 r=8
+#ifdef VERTEX_XL
+const char MSG_WIZARD_WELCOME[] PROGMEM_I1 = ISTR("Hi, I am your Vertex XL printer. Would you like me to guide you through the setup process?"); ////MSG_WIZARD_WELCOME c=20 r=7
+#else
 const char MSG_WIZARD_WELCOME[] PROGMEM_I1 = ISTR("Hi, I am your Original Prusa i3 printer. Would you like me to guide you through the setup process?"); ////MSG_WIZARD_WELCOME c=20 r=7
+#endif
+#ifdef VERTEX_XL
+const char MSG_WIZARD_WELCOME_SHIPPING[] PROGMEM_I1 = ISTR("Hi, I am your Vertex XL printer. I will guide you through a short setup process, in which the Z-axis will be calibrated. Then, you will be ready to print."); ////MSG_WIZARD_WELCOME_SHIPPING c=20 r=12
+#else
 const char MSG_WIZARD_WELCOME_SHIPPING[] PROGMEM_I1 = ISTR("Hi, I am your Original Prusa i3 printer. I will guide you through a short setup process, in which the Z-axis will be calibrated. Then, you will be ready to print."); ////MSG_WIZARD_WELCOME_SHIPPING c=20 r=12
+#endif
 const char MSG_YES[] PROGMEM_I1 = ISTR("Yes"); ////MSG_YES c=4
 const char MSG_V2_CALIBRATION[] PROGMEM_I1 = ISTR("First layer cal."); ////MSG_V2_CALIBRATION c=18
 const char MSG_OFF[] PROGMEM_I1 = ISTR("Off"); ////MSG_OFF c=3
@@ -198,7 +206,11 @@ extern const char MSG_TM_ACK_ERROR[] PROGMEM_I1 = ISTR("Clear TM error");////MSG
 #endif
 extern const char MSG_LOAD_ALL[] PROGMEM_I1 = ISTR("Load All"); ////MSG_LOAD_ALL c=18
 extern const char MSG_NOZZLE_CNG_MENU [] PROGMEM_I1 = ISTR("Nozzle change");////MSG_NOZZLE_CNG_MENU c=18
+#ifdef VERTEX_XL
+extern const char MSG_NOZZLE_CNG_READ_HELP [] PROGMEM_I1 = ISTR("Follow your hotend's instructions before changing the nozzle.");////MSG_NOZZLE_CNG_READ_HELP c=20 r=4
+#else
 extern const char MSG_NOZZLE_CNG_READ_HELP [] PROGMEM_I1 = ISTR("For a Nozzle change please read\nprusa.io/nozzle-mk3s");////MSG_NOZZLE_CNG_READ_HELP c=20 r=4
+#endif
 #ifdef QUICK_NOZZLE_CHANGE
 extern const char MSG_NOZZLE_CNG_COOLDOWN [] PROGMEM_I1 = ISTR("Nozzle is hot! Wait for cooldown.");////MSG_NOZZLE_CNG_COOLDOWN c=20 r=3
 extern const char MSG_NOZZLE_CNG_CHANGED [] PROGMEM_I1 = ISTR("Nozzle changed?");////MSG_NOZZLE_CNG_CHANGED_QUICK c=20 r=3
@@ -308,7 +320,11 @@ extern const char MSG_REMOVE_SHIPPING_HELPERS [] PROGMEM_I1 = ISTR("Please remov
 extern const char MSG_REMOVE_TEST_PRINT [] PROGMEM_I1 = ISTR("Now remove the test print from steel sheet."); ////MSG_REMOVE_TEST_PRINT c=20 r=4
 extern const char MSG_WIZARD_Z_CAL [] PROGMEM_I1 = ISTR("I will run z calibration now."); ////MSG_WIZARD_Z_CAL c=20 r=8
 extern const char MSG_WIZARD_WILL_PREHEAT [] PROGMEM_I1 = ISTR("Now I will preheat nozzle for PLA."); ////MSG_WIZARD_WILL_PREHEAT c=20 r=4
+#ifdef VERTEX_XL
+extern const char MSG_TM_CAL [] PROGMEM_I1 = ISTR("Thermal model calibration takes approximately 12 minutes."); ////MSG_TM_CAL c=20 r=4
+#else
 extern const char MSG_TM_CAL [] PROGMEM_I1 = ISTR("Thermal model cal. takes approx. 12 mins. See\nprusa.io/tm-cal"); ////MSG_TM_CAL c=20 r=4
+#endif
 extern const char MSG_SEL_PREHEAT_TEMP [] PROGMEM_I1 = ISTR("Select nozzle preheat temperature which matches your material."); ////MSG_SEL_PREHEAT_TEMP c=20 r=6
 extern const char MSG_WIZARD_REPEAT_V2_CAL [] PROGMEM_I1 = ISTR("Do you want to repeat last step to readjust distance between nozzle and heatbed?"); ////MSG_WIZARD_REPEAT_V2_CAL c=20 r=7
 extern const char MSG_WIZARD_CLEAN_HEATBED [] PROGMEM_I1 = ISTR("Please clean heatbed and then press the knob."); ////MSG_WIZARD_CLEAN_HEATBED c=20 r=8
@@ -438,3 +454,22 @@ const char MSG_M500[] PROGMEM_N1 = "M500";
 const char MSG_M600[] PROGMEM_N1 = "M600";
 const char MSG_M701[] PROGMEM_N1 = "M701";
 const char MSG_M702[] PROGMEM_N1 = "M702";
+
+#ifdef VERTEX_XL
+const char MSG_XL_THERM_CHECK_X[] PROGMEM_I1 = ISTR("X thermistor check"); ////MSG_XL_THERM_CHECK_X c=20 r=1
+const char MSG_XL_BED_SOAK[] PROGMEM_I1 = ISTR("Bed heat soak"); ////MSG_XL_BED_SOAK c=20 r=1
+const char MSG_XL_THERM_CHECK_Y[] PROGMEM_I1 = ISTR("Y thermistor check"); ////MSG_XL_THERM_CHECK_Y c=20 r=1
+const char MSG_XL_THERM_MAXTEMP[] PROGMEM_I1 = ISTR("MAXTEMP - no motion"); ////MSG_XL_THERM_MAXTEMP c=20 r=1
+const char MSG_XL_THERM_SKIPPED[] PROGMEM_I1 = ISTR("Thermistor skipped"); ////MSG_XL_THERM_SKIPPED c=20 r=1
+const char MSG_XL_THERM_BED_FAULT[] PROGMEM_I1 = ISTR("Bed thermistor fault"); ////MSG_XL_THERM_BED_FAULT c=20 r=1
+const char MSG_XL_THERM_HOTEND_FAULT[] PROGMEM_I1 = ISTR("Hotend therm. fault"); ////MSG_XL_THERM_HOTEND_FAULT c=20 r=1
+const char MSG_XL_THERM_UNSTABLE[] PROGMEM_I1 = ISTR("Thermistor unstable"); ////MSG_XL_THERM_UNSTABLE c=20 r=1
+const char MSG_XL_THERM_X_FAULT[] PROGMEM_I1 = ISTR("X thermistor fault"); ////MSG_XL_THERM_X_FAULT c=20 r=1
+const char MSG_XL_THERM_Y_FAULT[] PROGMEM_I1 = ISTR("Y thermistor fault"); ////MSG_XL_THERM_Y_FAULT c=20 r=1
+const char MSG_XL_THERM_ADC_FAULT[] PROGMEM_I1 = ISTR("Thermistors/ADC err"); ////MSG_XL_THERM_ADC_FAULT c=20 r=1
+const char MSG_XL_THERM_NOT_REPRODUCED[] PROGMEM_I1 = ISTR("Fault not reproduced"); ////MSG_XL_THERM_NOT_REPRODUCED c=20 r=1
+const char MSG_XL_THERM_LOW_TEMP[] PROGMEM_I1 = ISTR("Low temp / therm."); ////MSG_XL_THERM_LOW_TEMP c=20 r=1
+const char MSG_XL_THERM_PREPARE[] PROGMEM_I1 = ISTR("Thermistors check"); ////MSG_XL_THERM_PREPARE c=20 r=1
+const char MSG_XL_THERM_OK[] PROGMEM_I1 = ISTR("Thermistors check OK"); ////MSG_XL_THERM_OK c=20 r=1
+const char MSG_XL_THERM_ABORTED[] PROGMEM_I1 = ISTR("Therm. check aborted"); ////MSG_XL_THERM_ABORTED c=20 r=1
+#endif

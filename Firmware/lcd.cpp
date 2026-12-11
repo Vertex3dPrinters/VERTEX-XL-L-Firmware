@@ -75,6 +75,38 @@ static uint8_t lcd_displaymode = 0;
 uint8_t lcd_currline;
 static uint8_t lcd_ddram_address; // no need for preventing ddram overflow
 
+#ifdef VERTEX_XL
+#include "lcd_mirror.h"
+#include "lcd_remote.h"
+static LcdMirror lcd_mirror;
+static volatile uint8_t lcd_remote_sequence;
+
+bool lcd_mirror_report() {
+    static uint32_t last_report;
+    const uint32_t now = _millis();
+    if (uint32_t(now - last_report) < 250) return false;
+    last_report = now;
+    const auto hex = [](uint8_t value) {
+        const auto digit = [](uint8_t n) { MYSERIAL.write(n < 10 ? '0' + n : 'a' + n - 10); };
+        digit(value >> 4); digit(value & 15);
+    };
+    SERIAL_PROTOCOLPGM("LCD:1 ");
+    hex(lcd_mirror.control); MYSERIAL.write(' ');
+    hex(lcd_mirror.cgram ? 0xff : lcd_mirror.address); MYSERIAL.write(' ');
+    for (uint8_t row = 0; row < 4; ++row) {
+        const uint8_t offset = (row & 1) * 40 + (row >> 1) * 20;
+        for (uint8_t col = 0; col < 20; ++col) hex(lcd_mirror.cells[offset + col]);
+    }
+    MYSERIAL.write(' ');
+    for (uint8_t value : lcd_mirror.glyphs) hex(value);
+    SERIAL_PROTOCOLLN();
+    SERIAL_PROTOCOLPGM("LCDKEY:");
+    hex(lcd_remote_sequence);
+    SERIAL_PROTOCOLLN();
+    return true;
+}
+#endif
+
 struct CustomCharacter {
     uint8_t colByte;
     uint8_t rowData[4];
@@ -117,6 +149,9 @@ static void lcd_writebits(uint8_t value)
 
 static void lcd_send(uint8_t data, uint8_t flags, uint16_t duration = LCD_DEFAULT_DELAY)
 {
+#ifdef VERTEX_XL
+    if (!(flags & LCD_HALF_FLAG)) lcd_mirror.write(data, flags & LCD_RS_FLAG);
+#endif
 	WRITE(LCD_PINS_RS,flags&LCD_RS_FLAG);
 	_delay_us(5);
 	lcd_writebits(data);
@@ -462,6 +497,27 @@ static int8_t lcd_encoder_diff = 0;
 uint8_t lcd_click_trigger = 0;
 uint8_t lcd_update_enabled = 1;
 static bool lcd_backlight_wake_trigger; // Flag set by interrupt when the knob is pressed or rotated
+
+#ifdef VERTEX_XL
+bool lcd_remote_receive(uint8_t byte) {
+    static LcdInputDecoder decoder;
+    bool consumed;
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        uint8_t action;
+        consumed = decoder.feed(byte, action);
+        if (action) {
+            if (action == 'C') lcd_click_trigger = 1;
+            else {
+                const int16_t delta = lcd_encoder_diff + (action == 'R' ? ENCODER_PULSES_PER_STEP : -ENCODER_PULSES_PER_STEP);
+                if (delta >= -100 && delta <= 100) lcd_encoder_diff = delta;
+            }
+            lcd_backlight_wake_trigger = true;
+            ++lcd_remote_sequence;
+        }
+    }
+    return consumed;
+}
+#endif
 
 uint32_t lcd_next_update_millis = 0;
 

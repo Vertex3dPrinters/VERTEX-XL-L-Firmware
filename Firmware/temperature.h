@@ -60,7 +60,7 @@ extern int current_voltage_raw_pwr;
 extern int current_voltage_raw_bed;
 #endif
 
-extern bool bedPWMDisabled;
+extern volatile bool bedPWMDisabled;
 
 #ifdef PIDTEMP
   extern int pid_cycle, pid_number_of_cycles;
@@ -129,6 +129,12 @@ FORCE_INLINE void setTargetHotend(const float &celsius) {
 };
 
 FORCE_INLINE void setTargetBed(const float &celsius) {
+#ifdef VERTEX_XL
+  if (target_temperature_bed != celsius) {
+    extern void xl_soak_reset();
+    xl_soak_reset();
+  }
+#endif
   target_temperature_bed = celsius;
 };
 

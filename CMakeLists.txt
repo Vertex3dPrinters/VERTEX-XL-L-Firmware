@@ -130,17 +130,10 @@ message(STATUS "Filename debug suffix ...........: ${FN_VERSION_DEBUG_SUFFIX}")
 
 # Language configuration
 set(MAIN_LANGUAGES
-    cs de es fr it pl
+    es cs pl
     CACHE STRING "The list of 'main' languages to be included, in the correct order"
     )
 set(COMMUNITY_LANGUAGES
-    nl
-    ro
-    hu
-    hr
-    sk
-    sv
-    no
     CACHE STRING "The list of community languages to be included, in the correct order"
     )
 set(SELECTED_LANGUAGES ${MAIN_LANGUAGES} ${COMMUNITY_LANGUAGES})
@@ -263,6 +256,7 @@ set(FW_SOURCES
     swi2c.c
     Tcodes.cpp
     temperature.cpp
+    xl_sensor_diagnostics.cpp
     timer02.c
     Timer.cpp
     tmc2130.cpp
@@ -357,6 +351,10 @@ set_target_properties(ALL_MULTILANG PROPERTIES EXCLUDE_FROM_ALL FALSE)
 
 function(add_base_binary variant_name)
   add_executable(${variant_name} ${FW_SOURCES} ${FW_HEADERS} ${VARIANT_CFG_DST})
+  if(variant_name MATCHES "^VERTEX_XL")
+    target_compile_options(${variant_name} PRIVATE -mcall-prologues)
+    target_link_options(${variant_name} PRIVATE -mcall-prologues)
+  endif()
   set_target_properties(${variant_name} PROPERTIES EXCLUDE_FROM_ALL TRUE)
   set_reproducible_target(${variant_name})
 
@@ -502,7 +500,7 @@ function(fw_add_variant variant_name)
   endforeach()
 
   string(FIND ${variant_name} "MK3" HAS_XFLASH)
-  if(${HAS_XFLASH} GREATER_EQUAL 0)
+  if(${HAS_XFLASH} GREATER_EQUAL 0 OR variant_name STREQUAL "VERTEX_XL" OR variant_name STREQUAL "VERTEX_XL_REVO")
     # X-Flash based build (catalogs appended to patched binary)
     set(FW_LANG_FINAL "${variant_name}_MULTILANG")
     set(hex_variant_name "${variant_name}")
@@ -536,16 +534,30 @@ function(fw_add_variant variant_name)
       COMMENT "Generating Hex for language data"
       )
 
+    set(FW_PACK_IMAGES ${FW_LANG_PATCH}.hex ${LANG_CATHEX})
+    if(variant_name MATCHES "^VERTEX_XL")
+      set(FW_PACK_IMAGES ${variant_name}_bilingual.hex ${LANG_CATHEX})
+      add_custom_command(
+        OUTPUT ${variant_name}_bilingual.hex
+        COMMAND ${CMAKE_COMMAND} -E copy ${FW_LANG_PATCH}.bin ${variant_name}_bilingual.bin
+        COMMAND "${Python3_EXECUTABLE}" ${CMAKE_SOURCE_DIR}/lang/lang-patchsec.py
+                ${FW_LANG_BASE} ${LANG_TMP_DIR}/${variant_name}_es.bin ${variant_name}_bilingual.bin
+        COMMAND ${CMAKE_OBJCOPY} -I binary -O ihex ${variant_name}_bilingual.bin ${variant_name}_bilingual.hex
+        DEPENDS ${LANG_MAP} ${LANG_TMP_DIR}/${variant_name}_es.bin
+        BYPRODUCTS ${variant_name}_bilingual.bin
+        COMMENT "Embedding Spanish; additional languages use the native external-flash catalog"
+      )
+    endif()
     add_custom_command(
       OUTPUT ${FW_LANG_FINAL}.hex
-      COMMAND ${CMAKE_COMMAND} -E cat ${FW_LANG_PATCH}.hex ${LANG_CATHEX} > ${FW_LANG_FINAL}.hex
+      COMMAND ${CMAKE_COMMAND} -E cat ${FW_PACK_IMAGES} > ${FW_LANG_FINAL}.hex
       COMMAND ${CMAKE_COMMAND} -E create_hardlink ${FW_LANG_FINAL}.hex ${LANG_HEX}
       BYPRODUCTS ${LANG_HEX}
       COMMAND ${CMAKE_COMMAND} -E create_hardlink ${FW_LANG_FINAL}.hex ${LANG_DEBUG_HEX}
       BYPRODUCTS ${LANG_DEBUG_HEX}
       COMMAND ${CMAKE_COMMAND} -E create_hardlink ${FW_LANG_FINAL}.hex ${CMAKE_BINARY_DIR}/release/${hex_variant_name}_${FN_VERSION_SUFFIX}_MULTILANG.hex
       BYPRODUCTS ${CMAKE_BINARY_DIR}/release/${hex_variant_name}_${FN_VERSION_SUFFIX}_MULTILANG.hex
-      DEPENDS ${FW_LANG_PATCH}.hex ${LANG_CATHEX}
+      DEPENDS ${FW_PACK_IMAGES}
       COMMENT "Generating final ${FW_LANG_FINAL}.hex"
       )
 

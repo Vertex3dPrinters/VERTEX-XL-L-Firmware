@@ -425,6 +425,13 @@ void printer_smodel_check(const char *pStrPos, const char *actualPrinterSModel) 
     unquoted_string smodel = unquoted_string(pStrPos);
 
     if(smodel.WasFound()) {
+#ifdef VERTEX_XL
+        // Existing XL slicer profiles keep their legacy model names.
+        if (strcmp_P(actualPrinterSModel, PSTR("XL")) == 0 && smodel.GetLength() == 9 &&
+            strncmp_P(smodel.GetUnquotedString(), PSTR("VERTEX_XL"), 9) == 0) return;
+        if (strcmp_P(actualPrinterSModel, PSTR("XLMMU3")) == 0 && smodel.GetLength() == 13 &&
+            strncmp_P(smodel.GetUnquotedString(), PSTR("VERTEX_XLMMU3"), 13) == 0) return;
+#endif
         const uint8_t compareLength = strlen_P(actualPrinterSModel);
 
         if(compareLength == smodel.GetLength()) {

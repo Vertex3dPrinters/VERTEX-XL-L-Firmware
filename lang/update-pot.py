@@ -60,7 +60,7 @@ def main():
 
     # Convert the path to relative and use Posix format
     for index, absolute_path in enumerate(FILE_LIST.copy()):
-        FILE_LIST[index] = PurePosixPath(absolute_path).relative_to(PO_DIR)
+        FILE_LIST[index] = Path(os.path.relpath(absolute_path, PO_DIR)).as_posix()
 
     # Run the lang-extract.py script
     SCRIPT_PATH = BASE_DIR.joinpath("lang-extract.py")

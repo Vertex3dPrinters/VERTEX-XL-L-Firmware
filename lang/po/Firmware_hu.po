@@ -2734,3 +2734,80 @@ msgstr "Z kalibráció javasolt. Futtassam most?"
 #~ msgstr ""
 #~ "A firmware beta verziojat hasznalod. Ez egy fejlesztoknek szant verzio es "
 #~ "nem ajanlott a hasznalata."
+
+#. MSG_XL_THERM_CHECK_X c=20 r=1
+#: ../../Firmware/messages.cpp:459
+msgid "X thermistor check"
+msgstr "X termisztor teszt"
+
+#. MSG_XL_THERM_CHECK_Y c=20 r=1
+#: ../../Firmware/messages.cpp:460
+msgid "Y thermistor check"
+msgstr "Y termisztor teszt"
+
+#. MSG_XL_THERM_MAXTEMP c=20 r=1
+#: ../../Firmware/messages.cpp:461
+#: ../../Firmware/xl_sensor_diagnostics.cpp:142
+msgid "MAXTEMP - no motion"
+msgstr "MAXTEMP: nincs mozg."
+
+#. MSG_XL_THERM_SKIPPED c=20 r=1
+#: ../../Firmware/messages.cpp:462
+msgid "Thermistor skipped"
+msgstr "Term. teszt kihagyva"
+
+#. MSG_XL_THERM_BED_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:463
+msgid "Bed thermistor fault"
+msgstr "Ágy termisztor hiba"
+
+#. MSG_XL_THERM_HOTEND_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:464
+msgid "Hotend therm. fault"
+msgstr "Hotend term. hiba"
+
+#. MSG_XL_THERM_UNSTABLE c=20 r=1
+#: ../../Firmware/messages.cpp:465
+msgid "Thermistor unstable"
+msgstr "Termisztor ingadozik"
+
+#. MSG_XL_THERM_X_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:466
+msgid "X thermistor fault"
+msgstr "X termisztor hiba"
+
+#. MSG_XL_THERM_Y_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:467
+msgid "Y thermistor fault"
+msgstr "Y termisztor hiba"
+
+#. MSG_XL_THERM_ADC_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:468
+msgid "Thermistors/ADC err"
+msgstr "Termisztor/ADC hiba"
+
+#. MSG_XL_THERM_NOT_REPRODUCED c=20 r=1
+#: ../../Firmware/messages.cpp:469
+msgid "Fault not reproduced"
+msgstr "Hiba nem ismétlődik"
+
+#. MSG_XL_THERM_LOW_TEMP c=20 r=1
+#: ../../Firmware/messages.cpp:470
+msgid "Low temp / therm."
+msgstr "Alacsony hő / term."
+
+#. MSG_XL_THERM_PREPARE c=20 r=1
+#: ../../Firmware/messages.cpp:471
+#: ../../Firmware/xl_sensor_diagnostics.cpp:173
+msgid "Thermistors check"
+msgstr "Termisztor teszt"
+
+#. MSG_XL_THERM_OK c=20 r=1
+#: ../../Firmware/messages.cpp:472
+msgid "Thermistors check OK"
+msgstr "Termisztorok OK"
+
+#. MSG_XL_THERM_ABORTED c=20 r=1
+#: ../../Firmware/messages.cpp:473
+msgid "Therm. check aborted"
+msgstr "Teszt megszakítva"

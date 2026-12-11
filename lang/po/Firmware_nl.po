@@ -2717,3 +2717,80 @@ msgstr "Z-kalibratie aanbevolen. Nu uitvoeren?"
 
 #~ msgid "XYZ calibration failed. Left front calibration point not reachable."
 #~ msgstr "XYZ-kalibratie mislukt. Kalibratiepunt linksvoor niet bereikbaar."
+
+#. MSG_XL_THERM_CHECK_X c=20 r=1
+#: ../../Firmware/messages.cpp:459
+msgid "X thermistor check"
+msgstr "Thermistor X test"
+
+#. MSG_XL_THERM_CHECK_Y c=20 r=1
+#: ../../Firmware/messages.cpp:460
+msgid "Y thermistor check"
+msgstr "Thermistor Y test"
+
+#. MSG_XL_THERM_MAXTEMP c=20 r=1
+#: ../../Firmware/messages.cpp:461
+#: ../../Firmware/xl_sensor_diagnostics.cpp:142
+msgid "MAXTEMP - no motion"
+msgstr "MAXTEMP: stilstand"
+
+#. MSG_XL_THERM_SKIPPED c=20 r=1
+#: ../../Firmware/messages.cpp:462
+msgid "Thermistor skipped"
+msgstr "Therm.-test vervalt"
+
+#. MSG_XL_THERM_BED_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:463
+msgid "Bed thermistor fault"
+msgstr "Bedthermistor fout"
+
+#. MSG_XL_THERM_HOTEND_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:464
+msgid "Hotend therm. fault"
+msgstr "Hotendtherm. fout"
+
+#. MSG_XL_THERM_UNSTABLE c=20 r=1
+#: ../../Firmware/messages.cpp:465
+msgid "Thermistor unstable"
+msgstr "Thermistor instabiel"
+
+#. MSG_XL_THERM_X_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:466
+msgid "X thermistor fault"
+msgstr "Thermistor X fout"
+
+#. MSG_XL_THERM_Y_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:467
+msgid "Y thermistor fault"
+msgstr "Thermistor Y fout"
+
+#. MSG_XL_THERM_ADC_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:468
+msgid "Thermistors/ADC err"
+msgstr "Thermistor/ADC fout"
+
+#. MSG_XL_THERM_NOT_REPRODUCED c=20 r=1
+#: ../../Firmware/messages.cpp:469
+msgid "Fault not reproduced"
+msgstr "Fout niet herhaald"
+
+#. MSG_XL_THERM_LOW_TEMP c=20 r=1
+#: ../../Firmware/messages.cpp:470
+msgid "Low temp / therm."
+msgstr "Temp. laag / therm."
+
+#. MSG_XL_THERM_PREPARE c=20 r=1
+#: ../../Firmware/messages.cpp:471
+#: ../../Firmware/xl_sensor_diagnostics.cpp:173
+msgid "Thermistors check"
+msgstr "Thermistortest"
+
+#. MSG_XL_THERM_OK c=20 r=1
+#: ../../Firmware/messages.cpp:472
+msgid "Thermistors check OK"
+msgstr "Thermistors OK"
+
+#. MSG_XL_THERM_ABORTED c=20 r=1
+#: ../../Firmware/messages.cpp:473
+msgid "Therm. check aborted"
+msgstr "Test afgebroken"

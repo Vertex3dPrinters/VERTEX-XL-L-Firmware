@@ -206,9 +206,13 @@ const char* lang_get_name_by_code(uint16_t code)
 	switch (code)
 	{
 	case LANG_CODE_EN: return _n("English");
+	case LANG_CODE_ES: return _n("Espanol");
+#if defined(VERTEX_XL)
+	case LANG_CODE_CZ: return _n("Cestina");
+	case LANG_CODE_PL: return _n("Polski");
+#else
 	case LANG_CODE_CZ: return _n("Cestina");
 	case LANG_CODE_DE: return _n("Deutsch");
-	case LANG_CODE_ES: return _n("Espanol");
 	case LANG_CODE_FR: return _n("Francais");
 	case LANG_CODE_IT: return _n("Italiano");
 	case LANG_CODE_PL: return _n("Polski");
@@ -252,6 +256,7 @@ const char* lang_get_name_by_code(uint16_t code)
 //	case LANG_CODE_QR: return _n("New language"); //community contribution
 //#endif // COMMUNITY_LANG_GROUP1_QR
 #endif // COMMUNITY_LANGUAGE_SUPPORT
+#endif // !VERTEX_XL
 	}
 	return _n("??");
 }
@@ -309,6 +314,6 @@ uint16_t lang_print_sec_lang()
 void lang_boot_update_start(uint8_t lang)
 {
 	uint8_t cnt = lang_get_count();
-	if ((lang < 2) || (lang > cnt)) return; //only languages from xflash can be selected
+	if ((lang < 2) || (lang >= cnt)) return; //only languages from xflash can be selected
 	bootapp_reboot_user0(lang << 3);
 }

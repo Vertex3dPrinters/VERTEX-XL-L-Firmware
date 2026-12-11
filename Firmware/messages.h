@@ -9,6 +9,24 @@ extern "C" {
 
 #define WELCOME_MSG (CUSTOM_MENDEL_NAME " OK.")
 
+#ifdef VERTEX_XL
+extern const char MSG_XL_THERM_CHECK_X[];
+extern const char MSG_XL_THERM_CHECK_Y[];
+extern const char MSG_XL_THERM_MAXTEMP[];
+extern const char MSG_XL_THERM_SKIPPED[];
+extern const char MSG_XL_THERM_BED_FAULT[];
+extern const char MSG_XL_THERM_HOTEND_FAULT[];
+extern const char MSG_XL_THERM_UNSTABLE[];
+extern const char MSG_XL_THERM_X_FAULT[];
+extern const char MSG_XL_THERM_Y_FAULT[];
+extern const char MSG_XL_THERM_ADC_FAULT[];
+extern const char MSG_XL_THERM_NOT_REPRODUCED[];
+extern const char MSG_XL_THERM_LOW_TEMP[];
+extern const char MSG_XL_THERM_PREPARE[];
+extern const char MSG_XL_THERM_OK[];
+extern const char MSG_XL_THERM_ABORTED[];
+#endif
+
 // LCD Menu Messages
 //internationalized messages
 extern const char MSG_ALWAYS[];
@@ -437,6 +455,7 @@ extern const char MSG_M84[];
 extern const char MSG_M107[];
 extern const char MSG_M220[];
 extern const char MSG_M500[];
+extern const char MSG_XL_BED_SOAK[];
 extern const char MSG_M600[];
 extern const char MSG_M701[];
 extern const char MSG_M702[];

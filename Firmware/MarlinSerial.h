@@ -22,6 +22,9 @@
 #ifndef MarlinSerial_h
 #define MarlinSerial_h
 #include "Marlin.h"
+#ifdef VERTEX_XL
+#include "lcd_remote.h"
+#endif
 
 #if !defined(SERIAL_PORT)
 #define SERIAL_PORT 0
@@ -136,6 +139,9 @@ class MarlinSerial //: public Stream
                     (void)(*(char *)M_UDRx);
                 } else {
                     unsigned char c  =  M_UDRx;
+#ifdef VERTEX_XL
+                    if (lcd_remote_receive(c)) return;
+#endif
                     int i = (unsigned int)(rx_buffer.head + 1) % RX_BUFFER_SIZE;
                     // if we should be storing the received character into the location
                     // just before the tail (meaning that the head would advance to the

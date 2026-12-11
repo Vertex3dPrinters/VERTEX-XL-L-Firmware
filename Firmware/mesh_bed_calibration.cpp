@@ -8,6 +8,10 @@
 #include "stepper.h"
 #include "ultralcd.h"
 #include "temperature.h"
+#include "xl_print.h"
+#ifdef VERTEX_XL
+#include "probe_statistics.h"
+#endif
 
 #ifdef TMC2130
 #include "tmc2130.h"
@@ -58,7 +62,16 @@ const float bed_skew_angle_extreme = (0.25f * M_PI / 180.f);
 // Positions of the bed reference points in the machine coordinates, referenced to the P.I.N.D.A sensor.
 // The points are ordered in a zig-zag fashion to speed up the calibration.
 
-#ifdef HEATBED_V2
+#ifdef VERTEX_XL
+
+const float bed_ref_points_4[] PROGMEM = {
+    XL_BED_REF_X_LEFT, XL_BED_REF_Y_FRONT,
+    XL_BED_REF_X_RIGHT, XL_BED_REF_Y_FRONT,
+    XL_BED_REF_X_RIGHT, XL_BED_REF_Y_REAR,
+    XL_BED_REF_X_LEFT, XL_BED_REF_Y_REAR
+};
+
+#elif defined(HEATBED_V2)
 
 /**
  * [0,0] bed print area point X coordinate in bed coordinates ver. 05d/24V
@@ -927,15 +940,45 @@ static inline void update_current_position_z()
 }
 
 // At the current position, find the Z stop.
+#ifdef VERTEX_XL
+void pause_bed_for_probe() {
+    bedPWMDisabled = true;
+    // One full 30 Hz period plus the existing soft fall must finish before probing.
+    delay_keep_alive(35);
+    const bool pin = READ(HEATER_BED_PIN);
+    printf_P(PSTR("XL probe bed_pin:%u\n"),pin);
+    if (pin) kill();
+}
+#endif
 
 bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
 #ifdef SUPPORT_VERBOSITY
     verbosity_level
 #endif //SUPPORT_VERBOSITY
-        )
+        , bool robust)
 {
+    if (!valid_probe_count(n_iter)) return false;
+#ifdef VERTEX_XL
+    XlProbeTemperature probe_temperature;
+    if (!probe_temperature.ready()) return false;
+#endif
+#ifdef VERTEX_XL
+    constexpr float probing_feedrate = homing_feedrate[Z_AXIS]/60;
+#else
+    constexpr float probing_feedrate = homing_feedrate[Z_AXIS]/(4*60);
+#endif
+#ifdef VERTEX_XL
+    ProbeSamples samples;
+    if (robust && n_iter < 3) n_iter = 3;
+#else
+    (void)robust;
+#endif
 	bool high_deviation_occured = false;
+#ifdef VERTEX_XL
+    pause_bed_for_probe();
+#else
     bedPWMDisabled = 1;
+#endif
 #ifdef TMC2130
     bool bHighPowerForced = false;
 	if (tmc2130_mode == TMC2130_MODE_SILENT)
@@ -979,7 +1022,7 @@ bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
 		// Move back down slowly to find bed.
         current_position[Z_AXIS] = minimum_z;
 		//printf_P(PSTR("init Z = %f, min_z = %f, i = %d\n"), z_bckp, minimum_z, i);
-        go_to_current(homing_feedrate[Z_AXIS]/(4*60));
+        go_to_current(probing_feedrate);
         // we have to let the planner know where we are right now as it is not where we said to go.
         update_current_position_z();
 		//printf_P(PSTR("Zs: %f, Z: %f, delta Z: %f"), z_bckp, current_position[Z_AXIS], (z_bckp - current_position[Z_AXIS]));
@@ -987,7 +1030,7 @@ bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
 			//printf_P(PSTR("PINDA triggered immediately, move Z higher and repeat measurement\n"));
 			raise_z(0.5);
 			current_position[Z_AXIS] = minimum_z;
-            go_to_current(homing_feedrate[Z_AXIS]/(4*60));
+            go_to_current(probing_feedrate);
             // we have to let the planner know where we are right now as it is not where we said to go.
 			update_current_position_z();
 		}
@@ -1009,10 +1052,16 @@ bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
 //        MYSERIAL.print(current_position[Z_AXIS], 5);
 //        SERIAL_ECHOLNPGM("");
 		float dz = i?fabs(current_position[Z_AXIS] - (z / i)):0;
+#ifdef VERTEX_XL
+        if (robust) {
+            samples.add(current_position[Z_AXIS]);
+            dz = samples.span();
+        }
+#endif
         z += current_position[Z_AXIS];
 		//printf_P(PSTR("Z[%d] = %d, dz=%d\n"), i, (int)(current_position[Z_AXIS] * 1000), (int)(dz * 1000));
 		//printf_P(PSTR("Z- measurement deviation from avg value %f um\n"), dz);
-		if (dz > 0.05) { //deviation > 50um
+		if (dz > (robust ? 0.03f : 0.05f)) {
 			if (high_deviation_occured == false) { //first occurence may be caused in some cases by mechanic resonance probably especially if printer is placed on unstable surface
 				//printf_P(PSTR("high dev. first occurence\n"));
 				delay_keep_alive(500); //damping
@@ -1020,6 +1069,13 @@ bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
 				high_deviation_occured = true;
 				i = -1;
 				z = 0;
+#ifdef VERTEX_XL
+                if (robust) {
+                    samples = ProbeSamples{};
+                    if (n_iter < 5) n_iter = 5;
+                    SERIAL_ECHOLNPGM("XL probe: unstable point; retrying locally");
+                }
+#endif
 			}
 			else {
 				goto error;
@@ -1030,6 +1086,13 @@ bool find_bed_induction_sensor_point_z(float minimum_z, uint8_t n_iter, int
     current_position[Z_AXIS] = z;
     if (n_iter > 1)
         current_position[Z_AXIS] /= float(n_iter);
+#ifdef VERTEX_XL
+    if (robust) {
+        current_position[Z_AXIS] = samples.estimate();
+        printf_P(PSTR("XL probe samples:%u span_um:%d retry:%u\n"), samples.count,
+            int(samples.span()*1000.f), high_deviation_occured);
+    }
+#endif
 
 
     enable_endstops(endstops_enabled);
@@ -1202,7 +1265,11 @@ BedSkewOffsetDetectionResultType find_bed_induction_sensor_point_xy(int
 
 			// Slightly lower the Z axis to get a reliable trigger.
 			current_position[Z_AXIS] -= 0.1f;
+#ifdef VERTEX_XL
+            go_xyz(current_position[X_AXIS], current_position[Y_AXIS], current_position[Z_AXIS], homing_feedrate[Z_AXIS] / 60);
+#else
 			go_xyz(current_position[X_AXIS], current_position[Y_AXIS], current_position[Z_AXIS], homing_feedrate[Z_AXIS] / (60 * 10));
+#endif
 
 			SERIAL_ECHOPGM("2 - current_position[Z_AXIS]: ");
 			MYSERIAL.println(current_position[Z_AXIS]);
@@ -3097,7 +3164,11 @@ void mbl_settings_init() {
 //3x3 mesh; 3 Z-probes on each point, magnet elimination on
 //magnet elimination: use aaproximate Z-coordinate instead of measured values for points which are near magnets
 	eeprom_init_default_byte((uint8_t*)EEPROM_MBL_MAGNET_ELIMINATION, 1);
+#ifdef VERTEX_XL
+    eeprom_init_default_byte((uint8_t*)EEPROM_MBL_POINTS_NR, 7);
+#else
 	eeprom_init_default_byte((uint8_t*)EEPROM_MBL_POINTS_NR, 3);
+#endif
 	eeprom_init_default_byte((uint8_t*)EEPROM_MBL_PROBE_NR, 3);
 }
 

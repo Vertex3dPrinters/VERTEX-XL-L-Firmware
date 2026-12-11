@@ -4,6 +4,8 @@
 //! @brief LCD
 
 #include "temperature.h"
+#include "xl_print.h"
+#include "xl_sensor_diagnostics.h"
 #include "ultralcd.h"
 #include "Marlin.h"
 #include "language.h"
@@ -440,6 +442,12 @@ void lcdui_print_cmd_diag(void)
 // Print time (8 chars total)
 void lcdui_print_time(void)
 {
+#ifdef VERTEX_XL
+    if (xl_soak_remaining) {
+        lcd_printf_P(PSTR(LCD_STR_CLOCK "%3us   "), xl_soak_remaining);
+        return;
+    }
+#endif
     static uint8_t clock_interval; // max value is 10: CLOCK_INTERVAL_TIME * 2
     //if remaining print time estimation is available print it else print elapsed time
     int chars = 0;
@@ -487,10 +495,11 @@ void lcdui_print_time(void)
         } else
             print_t = print_job_timer.duration() / 60;
 
-        if (feedmultiply != 100 && (print_t == print_tr || print_t == print_tc)) {
+        const uint32_t speed_percent_100 = uint32_t(feedmultiply) * GCODE_FEEDRATE_BASE_PERCENT;
+        if (speed_percent_100 && speed_percent_100 != 10000 && (print_t == print_tr || print_t == print_tc)) {
             suff_doubt = '?';
-            // (print_t * 100) overflows uint16_t at 10.9 hours, uint32_t is required
-            print_t = (uint16_t)((100UL * (uint32_t)print_t) / feedmultiply);
+            // Include the XL base speed; 10000 * uint16_t still fits in uint32_t.
+            print_t = (uint16_t)((10000UL * (uint32_t)print_t) / speed_percent_100);
         }
 
         if (print_t < 6000) //time<100h
@@ -507,8 +516,42 @@ void lcdui_print_time(void)
     lcd_space(8 - chars);
 }
 
+#ifdef VERTEX_XL
+static uint32_t xl_status_started;
+void xl_reset_status_cycle() { xl_status_started = 0; }
+#endif
+
 //! @Brief Print status line on status screen
 void lcdui_print_status_line(void) {
+#ifdef VERTEX_XL
+    if (heating_status != HeatingStatus::NO_HEATING || homing_flag || mesh_bed_leveling_flag || xl_soak_remaining) xl_reset_status_cycle();
+    if (xl_soak_remaining) {
+        lcd_puts_at_P(0,3,_T(MSG_XL_BED_SOAK));
+        lcd_space(LCD_WIDTH-strlen_P(_T(MSG_XL_BED_SOAK)));
+        return;
+    }
+    if (heating_status == HeatingStatus::NO_HEATING &&
+        (IS_SD_PRINTING || GetPrinterState()==PrinterState::IsHostPrinting) &&
+        custom_message_type==CustomMsg::Status && !homing_flag && !mesh_bed_leveling_flag && lcd_status_message_level<=LCD_STATUS_INFO) {
+        const uint32_t now = _millis();
+        if (!xl_status_started) xl_status_started = now ? now : 1;
+        if (IS_SD_PRINTING && xl_status_filename_phase(now-xl_status_started)) {
+            lcd_set_cursor(0,3);
+            const char* name = card.longFilename[0] ? card.longFilename : card.filename;
+            if (lcd_print_pad(name+scrollstuff,LCD_WIDTH)==0) ++scrollstuff;
+            else scrollstuff=0;
+            return;
+        }
+        scrollstuff=0;
+        uint8_t columns = min(uint8_t(100),calc_percent_done());
+        lcd_set_cursor(0,3);
+        for (uint8_t i=0;i<LCD_WIDTH;++i) {
+            lcd_putc(xl_progress_character(columns));
+            columns = columns>=5 ? columns-5 : 0;
+        }
+        return;
+    }
+#endif
     static uint8_t heating_status_counter;
     if (heating_status != HeatingStatus::NO_HEATING) { // If heating flag, show progress of heating
         heating_status_counter++;
@@ -1644,9 +1687,14 @@ static void lcd_support_menu()
   MENU_ITEM_BACK_P(PSTR(" " FW_VERSION_FULL));
   MENU_ITEM_BACK_P(PSTR(" Repo:" FW_REPOSITORY));
   MENU_ITEM_BACK_P(PSTR(" Hash:" FW_COMMIT_HASH));
+#ifdef VERTEX_XL
+  MENU_ITEM_BACK_P(PSTR("Vertex"));
+  MENU_ITEM_BACK_P(PSTR("Model: XL"));
+#else
   MENU_ITEM_BACK_P(_n("prusa3d.com"));////MSG_PRUSA3D c=18
   MENU_ITEM_BACK_P(_n("forum.prusa3d.com"));////MSG_PRUSA3D_FORUM c=18
   MENU_ITEM_BACK_P(_n("help.prusa3d.com"));////MSG_PRUSA3D_HELP c=18
+#endif
   MENU_ITEM_BACK_P(STR_SEPARATOR);
   MENU_ITEM_BACK_P(PSTR(FILAMENT_SIZE));
   MENU_ITEM_BACK_P(PSTR(ELECTRONICS));
@@ -1772,9 +1820,11 @@ void lcd_cutter_enabled()
 #endif //MMU_HAS_CUTTER
 
 bool shouldPreheatOnlyNozzle() {
+#ifndef VERTEX_XL
     uint8_t eeprom_setting = eeprom_read_byte((uint8_t*)EEPROM_HEAT_BED_ON_LOAD_FILAMENT);
     if (eeprom_setting != 0)
         return false;
+#endif
 
     switch(eFilamentAction) {
         case FilamentAction::Load:
@@ -3465,7 +3515,7 @@ static void menu_setlang(uint8_t lang)
 	}
 }
 
-#ifdef COMMUNITY_LANGUAGE_SUPPORT
+#if defined(COMMUNITY_LANGUAGE_SUPPORT) && !defined(VERTEX_XL)
 #ifdef XFLASH
 static void lcd_community_language_menu()
 {
@@ -3503,7 +3553,7 @@ static void lcd_language_menu()
 		}
 	}
 	else
-		for (uint8_t i = 2; i < 8; i++) //skip seconday language - solved in lang_select (MK3) 'i < 8'  for 7 official languages
+		for (uint8_t i = 2; i < cnt && i < 8; i++) //skip seconday language - solved in lang_select (MK3) 'i < 8'  for 7 official languages
 #else //XFLASH
 		for (uint8_t i = 1; i < cnt; i++) //all seconday languages (MK2/25)
 #endif //XFLASH
@@ -3513,7 +3563,7 @@ static void lcd_language_menu()
 				return;
 			}
 
-#ifdef COMMUNITY_LANGUAGE_SUPPORT
+#if defined(COMMUNITY_LANGUAGE_SUPPORT) && !defined(VERTEX_XL)
 #ifdef XFLASH
 		MENU_ITEM_SUBMENU_P(_T(MSG_COMMUNITY_MADE), lcd_community_language_menu);
 #endif //XFLASH
@@ -4452,7 +4502,9 @@ static void lcd_settings_menu()
         MENU_ITEM_SUBMENU_P(_T(MSG_HW_SETUP), lcd_hw_setup_menu);
     } else MENU_ITEM_FUNCTION_P(_T(MSG_NOZZLE_CNG_MENU),nozzle_change);
 
+#ifndef VERTEX_XL
 	MENU_ITEM_SUBMENU_P(_T(MSG_MESH_BED_LEVELING), lcd_mesh_bed_leveling_settings);
+#endif
 
 #if defined (TMC2130) && defined (LINEARITY_CORRECTION)
     MENU_ITEM_SUBMENU_P(_T(MSG_LIN_CORRECTION), lcd_settings_linearity_correction_menu);
@@ -4494,8 +4546,10 @@ static void lcd_settings_menu()
     }
 #endif //LCD_BL_PIN
 
+#ifndef VERTEX_XL
     //! Enables/disables the bed heating while heating the nozzle for loading/unloading filament
     MENU_ITEM_TOGGLE_P(_N("HBed on load"), eeprom_read_byte((uint8_t *)EEPROM_HEAT_BED_ON_LOAD_FILAMENT) ? _T(MSG_YES) : _T(MSG_NO), lcd_heat_bed_on_load_toggle); ////MSG_HEAT_BED_ON_LOAD c=12
+#endif
 
 	if (farm_mode)
 	{
@@ -4542,7 +4596,9 @@ static void lcd_calibration_menu()
 
     MENU_ITEM_SUBMENU_P(_T(MSG_MESH_BED_LEVELING), lcd_mesh_bedleveling); ////MSG_MESH_BED_LEVELING c=18
 
+#ifndef VERTEX_XL
     MENU_ITEM_SUBMENU_P(_T(MSG_BED_CORRECTION_MENU), lcd_adjust_bed);
+#endif
     MENU_ITEM_SUBMENU_P(_T(MSG_PID_EXTRUDER), pid_extruder);
 #ifndef TMC2130
     MENU_ITEM_SUBMENU_P(_T(MSG_SHOW_END_STOPS), menu_show_end_stops);
@@ -5520,11 +5576,13 @@ static void lcd_tune_menu()
 	MENU_END();
 }
 
+#ifndef VERTEX_XL
 static void mbl_magnets_elimination_toggle() {
 	bool magnet_elimination = (eeprom_read_byte((uint8_t*)EEPROM_MBL_MAGNET_ELIMINATION) > 0);
 	magnet_elimination = !magnet_elimination;
 	eeprom_update_byte_notify((uint8_t*)EEPROM_MBL_MAGNET_ELIMINATION, (uint8_t)magnet_elimination);
 }
+#endif
 
 static void mbl_mesh_toggle() {
 	uint8_t mesh_nr = eeprom_read_byte((uint8_t*)EEPROM_MBL_POINTS_NR);
@@ -5547,7 +5605,9 @@ static void mbl_probe_nr_toggle() {
 static void lcd_mesh_bed_leveling_settings()
 {
 
+#ifndef VERTEX_XL
 	bool magnet_elimination = (eeprom_read_byte((uint8_t*)EEPROM_MBL_MAGNET_ELIMINATION) > 0);
+#endif
 	uint8_t points_nr = eeprom_read_byte((uint8_t*)EEPROM_MBL_POINTS_NR);
 	uint8_t mbl_z_probe_nr = eeprom_read_byte((uint8_t*)EEPROM_MBL_PROBE_NR);
 	char sToggle[4]; //enough for nxn format
@@ -5568,7 +5628,9 @@ static void lcd_mesh_bed_leveling_settings()
 	sToggle[0] = mbl_z_probe_nr + '0';
 	sToggle[1] = 0;
 	MENU_ITEM_TOGGLE(_T(MSG_Z_PROBE_NR), sToggle, mbl_probe_nr_toggle);
+#ifndef VERTEX_XL
 	MENU_ITEM_TOGGLE_P(_T(MSG_MAGNETS_COMP), (points_nr == 7) ? (magnet_elimination ? _T(MSG_ON): _T(MSG_OFF)) : _T(MSG_NA), mbl_magnets_elimination_toggle);
+#endif
 	MENU_END();
 }
 
@@ -5651,6 +5713,11 @@ void lcd_print_stop_finish()
     print_job_timer.stop();
     save_statistics();
 
+#ifdef VERTEX_XL
+    const bool sensor_diagnosis = xl_sensor_pending() || xl_sensor_owns_alert();
+    if (sensor_diagnosis) xl_sensor_run();
+    if (!sensor_diagnosis) {
+#endif
     // lift Z
     raise_z(10);
 
@@ -5667,6 +5734,9 @@ void lcd_print_stop_finish()
     retract_for_ooze_prevention();
     #endif //COMMUNITY_PREVENT_OOZE
 
+#ifdef VERTEX_XL
+    }
+#endif
     // did we come here from a thermal error?
     if(get_temp_error()) {
         // time to stop the error beep
@@ -5705,6 +5775,9 @@ void lcd_print_stop_finish()
     finishAndDisableSteppers(); //M84
     axis_relative_modes = E_AXIS_MASK; //XYZ absolute, E relative
     did_pause_print = false; // Clear pause state in case the print was aborted while paused
+#ifdef VERTEX_XL
+    if (sensor_diagnosis) xl_sensor_show_result();
+#endif
 }
 
 void print_stop(bool interactive, bool unconditional_stop)
@@ -6283,8 +6356,20 @@ static bool lcd_selfcheck_axis_sg(uint8_t axis) {
 	float margin = 60;
 	float max_error_mm = 5;
 	switch (axis) {
-	case 0: axis_length = X_MAX_POS; break;
-	case 1: axis_length = Y_MAX_POS - Y_MIN_POS + 4; break;
+	case 0:
+#ifdef VERTEX_XL
+        axis_length = XL_EXPECTED_X_STROKE;
+#else
+        axis_length = X_MAX_POS;
+#endif
+        break;
+	case 1:
+#ifdef VERTEX_XL
+        axis_length = XL_EXPECTED_Y_STROKE;
+#else
+        axis_length = Y_MAX_POS - Y_MIN_POS + 4;
+#endif
+        break;
 	default: axis_length = 210; break;
 	}
 

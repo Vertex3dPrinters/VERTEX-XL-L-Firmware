@@ -2712,3 +2712,104 @@ msgstr "Se recomienda calibrar Z. ¿Ejecutarlo ahora?"
 
 #~ msgid "TM autotune failed"
 #~ msgstr "Fallo autotune TM"
+
+#. MSG_XL_THERM_CHECK_X c=20 r=1
+#: ../../Firmware/messages.cpp:459
+msgid "X thermistor check"
+msgstr "Test termistor X"
+
+#. MSG_XL_THERM_CHECK_Y c=20 r=1
+#: ../../Firmware/messages.cpp:460
+msgid "Y thermistor check"
+msgstr "Test termistor Y"
+
+#. MSG_XL_THERM_MAXTEMP c=20 r=1
+#: ../../Firmware/messages.cpp:461
+#: ../../Firmware/xl_sensor_diagnostics.cpp:142
+msgid "MAXTEMP - no motion"
+msgstr "MAXTEMP: sin mover"
+
+#. MSG_XL_THERM_SKIPPED c=20 r=1
+#: ../../Firmware/messages.cpp:462
+msgid "Thermistor skipped"
+msgstr "Test term. omitido"
+
+#. MSG_XL_THERM_BED_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:463
+msgid "Bed thermistor fault"
+msgstr "Fallo termistor cama"
+
+#. MSG_XL_THERM_HOTEND_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:464
+msgid "Hotend therm. fault"
+msgstr "Fallo term. hotend"
+
+#. MSG_XL_THERM_UNSTABLE c=20 r=1
+#: ../../Firmware/messages.cpp:465
+msgid "Thermistor unstable"
+msgstr "Termistor inestable"
+
+#. MSG_XL_THERM_X_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:466
+msgid "X thermistor fault"
+msgstr "Fallo termistor X"
+
+#. MSG_XL_THERM_Y_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:467
+msgid "Y thermistor fault"
+msgstr "Fallo termistor Y"
+
+#. MSG_XL_THERM_ADC_FAULT c=20 r=1
+#: ../../Firmware/messages.cpp:468
+msgid "Thermistors/ADC err"
+msgstr "Error termist./ADC"
+
+#. MSG_XL_THERM_NOT_REPRODUCED c=20 r=1
+#: ../../Firmware/messages.cpp:469
+msgid "Fault not reproduced"
+msgstr "Fallo no repetido"
+
+#. MSG_XL_THERM_LOW_TEMP c=20 r=1
+#: ../../Firmware/messages.cpp:470
+msgid "Low temp / therm."
+msgstr "Temp. baja / term."
+
+#. MSG_XL_THERM_PREPARE c=20 r=1
+#: ../../Firmware/messages.cpp:471
+#: ../../Firmware/xl_sensor_diagnostics.cpp:173
+msgid "Thermistors check"
+msgstr "Test termistores"
+
+#. MSG_XL_THERM_OK c=20 r=1
+#: ../../Firmware/messages.cpp:472
+msgid "Thermistors check OK"
+msgstr "Termistores OK"
+
+#. MSG_XL_THERM_ABORTED c=20 r=1
+#: ../../Firmware/messages.cpp:473
+msgid "Therm. check aborted"
+msgstr "Test interrumpido"
+
+#. MSG_XL_BED_SOAK c=20 r=1
+msgid "Bed heat soak"
+msgstr "Estabilizando cama"
+
+#. MSG_TM_CAL c=20 r=4
+msgid "Thermal model calibration takes approximately 12 minutes."
+msgstr "La calibracion termica tarda unos 12 minutos."
+
+#. MSG_WIZARD_WELCOME c=20 r=7
+msgid "Hi, I am your Vertex XL printer. Would you like me to guide you through the setup process?"
+msgstr "Soy tu Vertex XL. Quieres que te guie en la configuracion?"
+
+#. MSG_WIZARD_WELCOME_SHIPPING c=20 r=12
+msgid "Hi, I am your Vertex XL printer. I will guide you through a short setup process, in which the Z-axis will be calibrated. Then, you will be ready to print."
+msgstr "Soy tu Vertex XL. Calibraremos el eje Z y quedara lista para imprimir."
+
+#. MSG_FW_MK3_DETECTED c=20 r=4
+msgid "XL firmware detected on XL printer"
+msgstr "Firmware XL detectado"
+
+#. MSG_NOZZLE_CNG_READ_HELP c=20 r=4
+msgid "Follow your hotend's instructions before changing the nozzle."
+msgstr "Antes de cambiar la boquilla, sigue las instrucciones de tu hotend."

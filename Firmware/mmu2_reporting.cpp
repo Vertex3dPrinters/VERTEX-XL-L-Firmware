@@ -77,7 +77,11 @@ static void ReportErrorHookStaticRender(uint8_t ei) {
     lcd_clear();
 
     // Print title and header
+#ifdef VERTEX_XL
+    lcd_printf_P(PSTR("%.20S\nXL MMU error 04%hu"), _T(PrusaErrorTitle(ei)), PrusaErrorCode(ei));
+#else
     lcd_printf_P(PSTR("%.20S\nprusa.io/04%hu"), _T(PrusaErrorTitle(ei)), PrusaErrorCode(ei) );
+#endif
 
     ReportErrorHookSensorLineRender();
 

@@ -64,6 +64,7 @@
 #include "host.h"
 #include "stepper.h"
 #include "temperature.h"
+#include "xl_sensor_diagnostics.h"
 #include "fancheck.h"
 #include "motion_control.h"
 #include "cardreader.h"
@@ -368,6 +369,102 @@ AutoReportFeatures autoReportFeatures;
 
 static void print_time_remaining_init();
 static void wait_for_heater(long codenum, uint8_t extruder);
+#include "xl_print.h"
+#include "xl_path.h"
+#include "probe_telemetry.h"
+#ifdef VERTEX_XL
+uint16_t xl_soak_remaining = 0;
+static bool xl_soak_valid = false;
+static uint8_t xl_probe_depth = 0;
+static int16_t xl_probe_saved_target;
+
+void xl_soak_reset() { xl_soak_valid = false; }
+
+XlProbeTemperature::XlProbeTemperature() : outer(xl_probe_depth++ == 0) {
+    if (!outer) return;
+    xl_probe_saved_target = degTargetHotend(0);
+    st_synchronize();
+    if (Stopped || planner_aborted) return;
+    cancel_heatup = false;
+    setTargetHotend(150);
+    heating_status = HeatingStatus::EXTRUDER_HEATING;
+    target_direction = isHeatingHotend(0);
+    wait_for_heater(_millis(), 0);
+    if (!Stopped) heating_status = HeatingStatus::NO_HEATING;
+}
+
+bool XlProbeTemperature::ready() const {
+    return !Stopped && !planner_aborted && !cancel_heatup && degTargetHotend(0)==150 && fabs(degHotend(0)-150)<=5;
+}
+
+XlProbeTemperature::~XlProbeTemperature() {
+    --xl_probe_depth;
+    if (!outer) return;
+    if (saved_printing) saved_extruder_temperature=xl_probe_saved_target;
+    if (Stopped || planner_aborted || cancel_heatup || lcd_commands_type==LcdCommands::LongPause || degTargetHotend(0)!=150) return;
+    setTargetHotend(xl_probe_saved_target);
+    if (xl_probe_saved_target >= extrude_min_temp) {
+        heating_status = HeatingStatus::EXTRUDER_HEATING;
+        target_direction = isHeatingHotend(0);
+        wait_for_heater(_millis(), 0);
+        if (!Stopped) heating_status = HeatingStatus::NO_HEATING;
+    }
+}
+
+bool xl_prepare_bed(uint16_t soak_seconds) {
+    if (!degTargetBed() || xl_soak_valid) return true;
+    heating_status = HeatingStatus::BED_HEATING;
+    while (fabs(degBed()-degTargetBed())>2) {
+        delay_keep_alive(0);
+        if (Stopped || planner_aborted || cancel_heatup || !degTargetBed()) return false;
+    }
+    heating_status = HeatingStatus::NO_HEATING;
+    uint32_t started = _millis();
+    do {
+        if (fabs(degBed()-degTargetBed())>2) started = _millis();
+        xl_soak_remaining = soak_seconds - min(uint32_t(soak_seconds), (_millis()-started)/1000UL);
+        delay_keep_alive(0);
+        if (Stopped || planner_aborted || cancel_heatup || !degTargetBed()) {
+            xl_soak_remaining = 0;
+            return false;
+        }
+    } while (xl_soak_remaining);
+    xl_soak_valid = true;
+    return true;
+}
+
+void xl_path_report() {
+    XlPathPoint point;
+    if (xl_path_queue.pop(point)) {
+        static_assert(sizeof(point)==22,"Trace packet layout changed");
+        char encoded[32];
+        xl_path_encode(reinterpret_cast<const uint8_t*>(&point),encoded);
+        SERIAL_PROTOCOLPGM("XLP:");
+        for (char c:encoded) MYSERIAL.write(c);
+        SERIAL_PROTOCOLLN();
+    }
+}
+
+static void xl_path_scale() {
+    if (xl_path_enabled) printf_P(PSTR("XL_PATH_SCALE:%.4f %.4f %.4f %.4f\n"),
+        cs.axis_steps_per_mm[0],cs.axis_steps_per_mm[1],cs.axis_steps_per_mm[2],cs.axis_steps_per_mm[3]);
+}
+
+void xl_park_finished() {
+    if (Stopped || planner_aborted || !axis_known_position[X_AXIS] || !axis_known_position[Y_AXIS] || !axis_known_position[Z_AXIS]) return;
+    st_synchronize();
+    if (current_position[Z_AXIS]<max_pos[Z_AXIS]) {
+        current_position[Z_AXIS]=min(current_position[Z_AXIS]+15,max_pos[Z_AXIS]);
+        plan_buffer_line_curposXYZE(16);
+        st_synchronize();
+    }
+    if (planner_aborted || Stopped) return;
+    current_position[Y_AXIS]=295;
+    current_position[Y_AXIS]=min(current_position[Y_AXIS],max_pos[Y_AXIS]);
+    plan_buffer_line_curposXYZE(100);
+    st_synchronize();
+}
+#endif
 static void gcode_G28(bool home_x_axis, bool home_y_axis, bool home_z_axis);
 static void gcode_M105();
 
@@ -805,7 +902,11 @@ int uart_putchar(char c, FILE *)
 void lcd_splash()
 {
 	lcd_clear(); // clears display and homes screen
+#ifdef VERTEX_XL
+	lcd_printf_P(PSTR("\n      Vertex\n        XL\n%20.20S"), PSTR(FW_VERSION));
+#else
 	lcd_printf_P(PSTR("\n Original Prusa i3\n   Prusa Research\n%20.20S"), PSTR(FW_VERSION));
+#endif
 }
 
 
@@ -1507,6 +1608,17 @@ void setup()
       }
       eeprom_update_byte_notify((uint8_t*)EEPROM_CALIBRATION_STATUS_V2, calibration_status);
   }
+#ifdef VERTEX_XL
+  // The first 3.14.1 XL grid moves the front row; legacy Z heights belong to different XY points.
+  static const uint16_t xl_grid_version[] PROGMEM = {3, 14, 1, 0};
+  if (eeprom_fw_version_older_than_p(xl_grid_version)) {
+      static_assert(EEPROM_BED_CALIBRATION_Z_JITTER+16<=EEPROM_BED_CALIBRATION_VEC_Y, "Keep XY calibration intact");
+      for (uint8_t i=0; i<4; ++i)
+          eeprom_update_dword_notify((uint32_t*)(EEPROM_BED_CALIBRATION_Z_JITTER+i*4), 0xFFFFFFFF);
+      calibration_status_clear(CALIBRATION_STATUS_Z | CALIBRATION_STATUS_LIVE_ADJUST);
+      eeprom_update_byte_notify((uint8_t*)EEPROM_MBL_POINTS_NR, 7);
+  }
+#endif
   if (eeprom_fw_version_older_than_p(FW_VERSION_NR)) {
       if (!calibration_status_get(CALIBRATION_WIZARD_STEPS)) {
           // we just did a FW upgrade and some (new) wizard step is missing: resume the wizard
@@ -1675,6 +1787,21 @@ void host_keepalive() {
   return;
 #endif //HOST_KEEPALIVE_FEATURE
   if (farm_mode) return;
+#ifdef VERTEX_XL
+  lcd_mirror_report();
+  static XlProbeTelemetry probe_telemetry;
+  const bool probe_detected = READ(Z_MIN_PIN) ^ Z_MIN_ENDSTOP_INVERTING;
+  if (xl_path_enabled && probe_telemetry.update(probe_detected, _millis())) {
+    SERIAL_PROTOCOLPGM("XL_PROBE:");
+    MYSERIAL.write(probe_detected ? '1' : '0');
+    MYSERIAL.write('\n');
+  }
+  static uint32_t last_temperature_report;
+  if (uint32_t(_millis() - last_temperature_report) >= 2000) {
+    last_temperature_report = _millis();
+    gcode_M105(); // Unsolicited telemetry has no "ok" acknowledgement.
+  }
+#endif
   long ms = _millis();
 
   if (host_keepalive_interval && busy_state != NOT_BUSY) {
@@ -2025,7 +2152,11 @@ bool calibrate_z_auto()
 	plan_set_position_curposXYZE();
 	set_destination_to_current();
 	destination[Z_AXIS] += 10 * axis_up_dir; //10mm up
+#ifdef VERTEX_XL
+    feedrate = homing_feedrate[Z_AXIS];
+#else
 	feedrate = homing_feedrate[Z_AXIS] / 2;
+#endif
 	plan_buffer_line_destinationXYZE(feedrate / 60);
 	st_synchronize();
 	enable_endstops(endstops_enabled);
@@ -2161,6 +2292,9 @@ void homeaxis(uint8_t axis, uint8_t cnt)
     }
     else if ((axis==Z_AXIS)?HOMEAXIS_DO(Z):0)
 	{
+#ifdef VERTEX_XL
+        pause_bed_for_probe();
+#endif
 #ifdef TMC2130
 		FORCE_HIGH_POWER_START;
 #endif
@@ -2181,7 +2315,11 @@ void homeaxis(uint8_t axis, uint8_t cnt)
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
         destination[axis] = 2*home_retract_mm(axis) * axis_home_dir;
+#ifdef VERTEX_XL
+        feedrate = homing_feedrate[axis];
+#else
         feedrate = homing_feedrate[axis] / 2;
+#endif
         feedrate_mm_s = get_feedrate_mm_s(feedrate);
         plan_buffer_line_destinationXYZE(feedrate_mm_s);
         st_synchronize();
@@ -2193,6 +2331,9 @@ void homeaxis(uint8_t axis, uint8_t cnt)
         feedrate = 0.0;
         endstops_hit_on_purpose();
         axis_known_position[axis] = true;
+#ifdef VERTEX_XL
+        bedPWMDisabled = false;
+#endif
 #ifdef TMC2130
 		FORCE_HIGH_POWER_END;
 #endif
@@ -2389,6 +2530,19 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
 	if (home_all_axes)
 		// No X/Y/Z code provided means to home all axes.
 		home_x = home_y = home_z = true;
+#ifdef VERTEX_XL
+    // XY-only homing does not touch the sheet and needs no temperature change.
+    if (home_z && !xl_probe_depth) {
+        XlProbeTemperature temperature;
+        if (!temperature.ready()) { homing_flag=false; return; }
+        gcode_G28(home_x_axis, home_x_value, home_y_axis, home_y_value, home_z_axis, home_z_value,
+#ifdef TMC2130
+            calib,
+#endif
+            without_mbl);
+        return;
+    }
+#endif
 
 	//if we are homing all axes, first move z higher to protect heatbed/steel sheet
 	if (home_all_axes) {
@@ -2585,13 +2739,39 @@ static void gcode_G80()
     constexpr float Z_LIFT_FEEDRATE = homing_feedrate[Z_AXIS] / 60;
     constexpr float Z_CALIBRATION_THRESHOLD_TIGHT = 0.6f; // used for 7x7 MBL
     constexpr float Z_CALIBRATION_THRESHOLD_RELAXED = 1.f; // used for 3x3 MBL
+#ifdef VERTEX_XL
+    // The hot XL bed differed by 0.275 mm from its coarse Z prediction.
+    constexpr float MESH_HOME_Z_SEARCH_FAST = 0.65f;
+    constexpr bool robust_probe = true;
+#else
     constexpr float MESH_HOME_Z_SEARCH_FAST = 0.35f;
+    constexpr bool robust_probe = false;
+#endif
     st_synchronize();
     if (planner_aborted)
         return;
 
+#ifdef VERTEX_XL
+    if (code_seen('M') && code_value_uint8()) {
+        SERIAL_ECHOLNPGM("Vertex XL: legacy magnet mask ignored; probing continues");
+    }
+#endif
+
     mesh_bed_leveling_flag = true;
 
+#ifdef VERTEX_XL
+    XlProbeTemperature probe_temperature;
+    // G80 S30 shortens test preparation; ordinary prints retain the full heat soak.
+    const uint16_t soak_seconds = code_seen('S') ? max(30L, min(180L, code_value_long())) : 180;
+    if (!probe_temperature.ready() || !xl_prepare_bed(soak_seconds)) {
+        mesh_bed_leveling_flag=false;
+        if (!Stopped && cancel_heatup && lcd_commands_type!=LcdCommands::LongPause) print_stop(false,true);
+        return;
+    }
+    // Establish the global Z reference at the same temperature as the mesh.
+    gcode_G28(true, true, true);
+    if (!probe_temperature.ready() || !axis_known_position[X_AXIS] || !axis_known_position[Y_AXIS] || !axis_known_position[Z_AXIS]) { mesh_bed_leveling_flag=false; return; }
+#else
     // Firstly check if we know where we are
     if (!(axis_known_position[X_AXIS] && axis_known_position[Y_AXIS] && axis_known_position[Z_AXIS])) {
         // We don't know where we are! HOME!
@@ -2601,6 +2781,7 @@ static void gcode_G80()
         enquecommand_front_P(G28W);
         return;
     }
+#endif
 
 #ifndef PINDA_THERMISTOR
     static bool run = false; // thermistor-less PINDA temperature compensation is running
@@ -2615,22 +2796,32 @@ static void gcode_G80()
     run = false;
 #endif //PINDA_THERMISTOR
 
+#ifdef VERTEX_XL
+    constexpr uint8_t nMeasPoints = 7;
+#else
     uint8_t nMeasPoints = eeprom_read_byte((uint8_t*)EEPROM_MBL_POINTS_NR);
     if (uint8_t codeSeen = code_seen('N'), value = code_value_uint8(); codeSeen && (value == 7 || value == 3))
       nMeasPoints = value;
+#endif
 
     // 7x7 region MBL needs tighter thresholds for triggering a Z realignment. This is because you want to have as little of a misalignment as possible between
     // the "inner" MBL region and "outer" MBL region which is interpolated from Z calibration values.
     const float Z_CALIBRATION_THRESHOLD = (nMeasPoints == 3) ? Z_CALIBRATION_THRESHOLD_RELAXED : Z_CALIBRATION_THRESHOLD_TIGHT;
 
-    uint8_t nProbeRetryCount = eeprom_read_byte((uint8_t*)EEPROM_MBL_PROBE_NR);
-    if (uint8_t codeSeen = code_seen('C'), value = code_value_uint8(); codeSeen && value >= 1 && value <= 10)
+    uint8_t nProbeRetryCount = robust_probe ? 3 : eeprom_read_byte((uint8_t*)EEPROM_MBL_PROBE_NR);
+    if (!valid_probe_count(nProbeRetryCount)) nProbeRetryCount = 3;
+    if (uint8_t codeSeen = code_seen('C'), value = code_value_uint8(); codeSeen && valid_probe_count(value))
       nProbeRetryCount = value;
 
+#ifdef VERTEX_XL
+    const float area_min_x = -INFINITY, area_min_y = -INFINITY;
+    const float area_max_x = INFINITY, area_max_y = INFINITY;
+#else
     const float area_min_x = code_seen('X') ? code_value() - x_mesh_density - X_PROBE_OFFSET_FROM_EXTRUDER : -INFINITY;
     const float area_min_y = code_seen('Y') ? code_value() - y_mesh_density - Y_PROBE_OFFSET_FROM_EXTRUDER : -INFINITY;
     const float area_max_x = code_seen('W') ? area_min_x + code_value() + 2 * x_mesh_density : INFINITY;
     const float area_max_y = code_seen('H') ? area_min_y + code_value() + 2 * y_mesh_density : INFINITY;
+#endif
 
     mbl.reset(); //reset mesh bed leveling
     mbl.z_values[0][0] = min_pos[Z_AXIS];
@@ -2724,15 +2915,14 @@ static void gcode_G80()
 
         plan_buffer_line_curposXYZE(XY_AXIS_FEEDRATE);
         st_synchronize();
-        if (planner_aborted)
+        if (planner_aborted || Stopped || get_temp_error())
         {
-            custom_message_type = custom_message_type_old;
-            custom_message_state = custom_message_state_old;
-            return;
+            clean_up_after_endstop_move(l_feedmultiply);
+            goto exit;
         }
 
         // Go down until endstop is hit
-        if (!find_bed_induction_sensor_point_z(has_z ? z0 - Z_CALIBRATION_THRESHOLD : -10.f, nProbeRetryCount)) { //if we have data from z calibration max allowed difference is 1mm for each point, if we dont have data max difference is 10mm from initial point
+        if (!find_bed_induction_sensor_point_z(has_z ? z0 - Z_CALIBRATION_THRESHOLD : -10.f, nProbeRetryCount, 0, robust_probe)) {
             printf_P(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
             break;
         }
@@ -2741,7 +2931,7 @@ static void gcode_G80()
             plan_buffer_line_curposXYZE(Z_LIFT_FEEDRATE);
             st_synchronize();
 
-            if (!find_bed_induction_sensor_point_z(has_z ? z0 - Z_CALIBRATION_THRESHOLD : -10.f, nProbeRetryCount)) { //if we have data from z calibration max allowed difference is 1mm for each point, if we dont have data max difference is 10mm from initial point
+            if (!find_bed_induction_sensor_point_z(has_z ? z0 - Z_CALIBRATION_THRESHOLD : -10.f, nProbeRetryCount, 0, robust_probe)) {
                 printf_P(_T(MSG_BED_LEVELING_FAILED_POINT_LOW));
                 break;
             }
@@ -2766,10 +2956,18 @@ static void gcode_G80()
         mesh_point++;
         lcd_update(1);
     }
+    if (planner_aborted || Stopped || get_temp_error()) {
+        clean_up_after_endstop_move(l_feedmultiply);
+        goto exit;
+    }
     current_position[Z_AXIS] = MESH_HOME_Z_SEARCH;
     plan_buffer_line_curposXYZE(Z_LIFT_FEEDRATE);
     st_synchronize();
     static uint8_t g80_fail_cnt = 0;
+    if (planner_aborted || Stopped || get_temp_error()) {
+        clean_up_after_endstop_move(l_feedmultiply);
+        goto exit;
+    }
     if (mesh_point != MESH_NUM_X_POINTS * MESH_NUM_Y_POINTS) {
         if (g80_fail_cnt++ >= 1) {
             print_stop();
@@ -2820,6 +3018,7 @@ static void gcode_G80()
 #endif
     babystep_apply(); // Apply Z height correction aka baby stepping before mesh bed leveing gets activated.
 
+#ifndef VERTEX_XL
     { // Apply the bed level correction to the mesh
         bool eeprom_bed_correction_valid = eeprom_read_byte((unsigned char*)EEPROM_BED_CORRECTION_VALID) == 1;
         auto bedCorrectHelper = [eeprom_bed_correction_valid] (char code, uint8_t *eep_address) -> int8_t {
@@ -2854,14 +3053,17 @@ static void gcode_G80()
         }
     }
 
+#endif
     mbl.upsample_3x3(); //interpolation from 3x3 to 7x7 points using largrangian polynomials while using the same array z_values[iy][ix] for storing (just coppying measured data to new destination and interpolating between them)
 
+#ifndef VERTEX_XL
     { // apply magnet compensation
         uint8_t useMagnetCompensation = code_seen('M') ? code_value_uint8() : eeprom_read_byte((uint8_t*)EEPROM_MBL_MAGNET_ELIMINATION);
         if (nMeasPoints == 7 && useMagnetCompensation) {
             mbl_magnet_elimination();
         }
     }
+#endif
 
     mbl.active = 1; //activate mesh bed leveling
 
@@ -2985,6 +3187,14 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 			lcd_puts_at_P(0,3,_n("1/4"));
 		}
 
+#ifdef VERTEX_XL
+        // Keep the nozzle cold while the user cleans it and positions the paper/sheet.
+        XlProbeTemperature probe_temperature;
+        if (!probe_temperature.ready()) {
+            clean_up_after_endstop_move(l_feedmultiply);
+            goto calibration_cleanup;
+        }
+#endif
 		bool endstops_enabled  = enable_endstops(false);
     raise_z(-1);
 
@@ -3085,6 +3295,9 @@ bool gcode_M45(bool onlyZ, int8_t verbosity_level)
 	{
 		// Timeouted.
 	}
+#ifdef VERTEX_XL
+calibration_cleanup:
+#endif
 	lcd_update_enable(true);
 #ifdef TMC2130
 	FORCE_HIGH_POWER_END;
@@ -3113,7 +3326,14 @@ void gcode_M114()
 	SERIAL_PROTOCOLPGM(" Z:");
 	SERIAL_PROTOCOL(float(st_get_position(Z_AXIS)) / cs.axis_steps_per_mm[Z_AXIS]);
 	SERIAL_PROTOCOLPGM(" E:");
-	SERIAL_PROTOCOLLN(float(st_get_position(E_AXIS)) / cs.axis_steps_per_mm[E_AXIS]);
+	SERIAL_PROTOCOL(float(st_get_position(E_AXIS)) / cs.axis_steps_per_mm[E_AXIS]);
+    SERIAL_PROTOCOLLN();
+#ifdef VERTEX_XL
+    if (xl_path_enabled) {
+        SERIAL_PROTOCOLPGM("XL_REF:");
+        SERIAL_PROTOCOLLN(uint8_t(!Stopped && axis_known_position[X_AXIS] && axis_known_position[Y_AXIS] && axis_known_position[Z_AXIS]));
+    }
+#endif
 }
 
 #if (defined(FANCHECK) && (((defined(TACH_0) && (TACH_0 >-1)) || (defined(TACH_1) && (TACH_1 > -1)))))
@@ -4215,6 +4435,12 @@ void process_commands()
       // calibrate?
 #ifdef TMC2130
       bool calib = code_seen('C');
+#ifdef VERTEX_XL
+      if (!home_x && !home_y && !home_z && !without_mbl && !calib) {
+          gcode_G80();
+          break;
+      }
+#endif
       gcode_G28(home_x, home_x_value, home_y, home_y_value, home_z, home_z_value, calib, without_mbl);
 #else
       gcode_G28(home_x, home_x_value, home_y, home_y_value, home_z, home_z_value, without_mbl);
@@ -5387,9 +5613,17 @@ void process_commands()
             autoReportFeatures.SetPeriod( code_value_uint8() );
         }
         if (code_seen('C')){
-            autoReportFeatures.SetMask(code_value_uint8());
+            const uint8_t mask=code_value_uint8();
+            autoReportFeatures.SetMask(mask);
+#ifdef VERTEX_XL
+            xl_path_enabled = (mask & 8) && autoReportFeatures.TimerRunning();
+            xl_path_scale();
+#endif
         } else{
             autoReportFeatures.SetMask(1); //Backwards compability to host systems like Octoprint to send only temp if paramerter `C`isn't used.
+#ifdef VERTEX_XL
+            xl_path_enabled = false;
+#endif
         }
    }
     break;
@@ -5632,12 +5866,18 @@ void process_commands()
         if(all_axis)
         {
           st_synchronize();
+#ifdef VERTEX_XL
+          if (IS_SD_PRINTING && card.eof()) break; // Release after the EOF presentation move instead.
+#endif
           disable_e0();
           finishAndDisableSteppers();
         }
         else
         {
           st_synchronize();
+#ifdef VERTEX_XL
+          if (IS_SD_PRINTING && card.eof()) break;
+#endif
       if (code_seen('X')) disable_x();
       if (code_seen('Y')) disable_y();
       if (code_seen('Z')) disable_z();
@@ -5718,6 +5958,9 @@ void process_commands()
         }
       }
       reset_acceleration_rates();
+#ifdef VERTEX_XL
+      xl_path_scale();
+#endif
       break;
 
     /*!
@@ -5792,19 +6035,43 @@ void process_commands()
           // pause the print for 30s and ask the user to upgrade the firmware.
           show_upgrade_dialog_if_version_newer(++ strchr_pointer);
       } else {
+#ifndef VERTEX_XL
           char custom_mendel_name[MAX_CUSTOM_MENDEL_NAME_LENGTH];
           eeprom_read_block(custom_mendel_name,(char*)EEPROM_CUSTOM_MENDEL_NAME,MAX_CUSTOM_MENDEL_NAME_LENGTH);
+#endif
+#ifdef VERTEX_XL
+          SERIAL_ECHOPGM("FIRMWARE_NAME:Vertex-Firmware ");
+#else
           SERIAL_ECHOPGM("FIRMWARE_NAME:Prusa-Firmware ");
+#endif
           SERIAL_ECHORPGM(FW_VERSION_STR_P());
           SERIAL_ECHOPGM("+");
           SERIAL_ECHOPGM(STR(FW_COMMITNR));
           SERIAL_ECHOPGM("_");
           SERIAL_ECHOPGM(FW_COMMIT_HASH);
+#ifdef VERTEX_XL
+          SERIAL_ECHOPGM(" based on Marlin FIRMWARE_URL:https://github.com/Vertex3dPrinters PROTOCOL_VERSION:");
+#else
           SERIAL_ECHOPGM(" based on Marlin FIRMWARE_URL:https://github.com/prusa3d/Prusa-Firmware PROTOCOL_VERSION:");
+#endif
           SERIAL_ECHOPGM(PROTOCOL_VERSION);
           SERIAL_ECHOPGM(" MACHINE_TYPE:");
+#ifdef VERTEX_XL
+          SERIAL_PROTOCOLPGM(CUSTOM_MENDEL_NAME);
+#else
           SERIAL_PROTOCOL(custom_mendel_name);
+#endif
           SERIAL_ECHOPGM(" EXTRUDER_COUNT:" STRINGIFY(EXTRUDERS));
+#ifdef VERTEX_XL
+          SERIAL_ECHOPGM(" BASE_SPEED_PERCENT:" STRINGIFY(GCODE_FEEDRATE_BASE_PERCENT));
+          SERIAL_ECHOPGM(" MBL_ALGORITHM:XL_ROBUST_1");
+          SERIAL_ECHOPGM(" SENSOR_DIAG:1");
+#ifdef THERMAL_MODEL
+          SERIAL_ECHOPGM(" THERMAL_MODEL:1");
+#else
+          SERIAL_ECHOPGM(" THERMAL_MODEL:0");
+#endif
+#endif
 #ifdef MACHINE_UUID
           SERIAL_ECHOPGM(" UUID:");
           SERIAL_ECHOPGM(MACHINE_UUID);
@@ -8405,6 +8672,16 @@ void process_commands()
     }
 #endif
 
+#ifdef VERTEX_XL
+    // Cold commissioning check; does not alter ADC readings or bypass a thermal latch.
+    case 71: {
+        const uint8_t source = code_seen('I') ? code_value_uint8() : 1;
+        if (!xl_sensor_selftest(source))
+            SERIAL_ECHOLNPGM("XL_SENSOR stage=rejected reason=unsafe_state");
+        break;
+    }
+#endif
+
 #ifdef HEATBED_ANALYSIS
 
     /*!
@@ -8687,8 +8964,7 @@ void mesh_plan_buffer_line(const float &x, const float &y, const float &z, const
         if (mbl.active) {
             float len = fabs(dx) + fabs(dy);
             if (len > 0)
-                // Split to 3cm segments or shorter.
-                n_segments = uint16_t(ceil(len / 30.f));
+                n_segments = uint16_t(ceil(len / mesh_max_segment_length));
         }
 
         if (n_segments > 1 && start_segment_idx) {
@@ -8723,9 +8999,9 @@ void prepare_move(uint16_t start_segment_idx)
   }
   else {
 #ifdef MESH_BED_LEVELING
-    mesh_plan_buffer_line(destination[X_AXIS], destination[Y_AXIS], destination[Z_AXIS], destination[E_AXIS], feedrate*feedmultiply*(1./(60.f*100.f)), start_segment_idx);
+    mesh_plan_buffer_line(destination[X_AXIS], destination[Y_AXIS], destination[Z_AXIS], destination[E_AXIS], feedrate*feedmultiply*(GCODE_FEEDRATE_BASE_PERCENT/(60.f*100.f*100.f)), start_segment_idx);
 #else
-     plan_buffer_line_destinationXYZE(feedrate*feedmultiply*(1./(60.f*100.f)));
+     plan_buffer_line_destinationXYZE(feedrate*feedmultiply*(GCODE_FEEDRATE_BASE_PERCENT/(60.f*100.f*100.f)));
 #endif
   }
 
@@ -8735,7 +9011,7 @@ void prepare_move(uint16_t start_segment_idx)
 void prepare_arc_move(bool isclockwise, uint16_t start_segment_idx) {
     float r = hypot(offset[X_AXIS], offset[Y_AXIS]); // Compute arc radius for mc_arc
     // Trace the arc
-    mc_arc(current_position, destination, offset, (feedrate * feedmultiply) * (1.f / 6000.f), r, isclockwise, start_segment_idx);
+    mc_arc(current_position, destination, offset, (feedrate * feedmultiply) * (GCODE_FEEDRATE_BASE_PERCENT / 600000.f), r, isclockwise, start_segment_idx);
     // As far as the parser is concerned, the position is now == target. In reality the
     // motion control system might still be processing the action and the real tool position
     // in any intermediate location.
@@ -8812,6 +9088,9 @@ static void handleSafetyTimer()
 
 void manage_inactivity(bool ignore_stepper_queue/*=false*/) //default argument set in Marlin.h
 {
+#ifdef VERTEX_XL
+    xl_path_report();
+#endif
 #ifdef FILAMENT_SENSOR
     if (fsensor.update()) {
         lcd_draw_update = 1; //cause lcd update so that fsensor event polling can be done from the lcd draw routine.
@@ -9013,6 +9292,13 @@ void ConditionalStop()
 // is kept in busy state and *must* be recovered from the LCD.
 void ThermalStop(bool allow_recovery)
 {
+#ifdef VERTEX_XL
+    // A sensor failure must supersede a previously recoverable thermal-model pause.
+    if (Stopped && !allow_recovery && xl_sensor_pending() && lcd_commands_type != LcdCommands::StopPrint) {
+        print_stop(false,true);
+        menu_set_block(MENU_BLOCK_THERMAL_ERROR);
+    }
+#endif
     if(Stopped == false) {
         Stopped = true;
 

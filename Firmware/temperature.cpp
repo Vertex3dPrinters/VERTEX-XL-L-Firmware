@@ -29,6 +29,7 @@
  */
 
 #include "temperature.h"
+#include "xl_sensor_diagnostics.h"
 #include "stepper.h"
 #include "ultralcd.h"
 #include "menu.h"
@@ -485,12 +486,19 @@ enum class TempErrorType : uint8_t
 {
     max,
     min,
+#ifdef VERTEX_XL
+    sensor,
+#endif
     preheat,
     runaway,
 #ifdef THERMAL_MODEL
     model,
 #endif
 };
+#if defined(VERTEX_XL) && defined(THERMAL_MODEL)
+static_assert(uint8_t(TempErrorType::sensor) < uint8_t(TempErrorType::model),
+    "An invalid sensor must never recover through the thermal-model pause path");
+#endif
 
 // error state (updated via set_temp_error from isr context)
 volatile static union
@@ -511,6 +519,10 @@ volatile static union
 // - prevent the user to set temperatures until all errors are cleared
 void set_temp_error(TempErrorSource source, uint8_t index, TempErrorType type)
 {
+#ifdef VERTEX_XL
+    if (type == TempErrorType::min || type == TempErrorType::max || type == TempErrorType::sensor)
+        xl_sensor_fault(uint8_t(source),type == TempErrorType::max);
+#endif
     // save the original target temperatures for recovery before disabling heaters
     if(!temp_error_state.error && !saved_printing) {
         saved_bed_temperature = target_temperature_bed;
@@ -554,6 +566,9 @@ void manage_heater()
 
     // syncronize temperatures with isr
     updateTemperatures();
+#ifdef VERTEX_XL
+    xl_sensor_service();
+#endif
 
 #ifdef THERMAL_MODEL
     // handle model warnings first, so not to override the error handler
@@ -1453,6 +1468,9 @@ void handle_temp_error()
     // relay to the original handler
     switch((TempErrorType)temp_error_state.type) {
     case TempErrorType::min:
+#ifdef VERTEX_XL
+        if (xl_sensor_owns_alert() && IsStopped()) break;
+#endif
         switch((TempErrorSource)temp_error_state.source) {
         case TempErrorSource::hotend:
             if(temp_error_state.assert) {
@@ -1532,6 +1550,15 @@ void handle_temp_error()
 
             SERIAL_ECHOLNPGM("TM: error cleared");
         }
+        break;
+#endif
+#ifdef VERTEX_XL
+    case TempErrorType::sensor:
+        if (xl_sensor_owns_alert() && IsStopped()) break;
+        if (!IsStopped())
+            temp_error_messagepgm(temp_error_state.source == uint8_t(TempErrorSource::bed)
+                ? PSTR("SENSOR BED") : PSTR("SENSOR HOTEND"));
+        ThermalStop();
         break;
 #endif
     }
@@ -1903,6 +1930,12 @@ static void setIsrTemperaturesFromRawValues()
 #endif
 #ifdef AMBIENT_THERMISTOR
     current_temperature_ambient_isr = analog2tempAmbient(current_temperature_raw_ambient); //thermistor for ambient is NTCG104LH104JT1 (2000)
+#endif
+#ifdef VERTEX_XL
+    const uint8_t sensor_fault = xl_sensor_sample(current_temperature_raw[0],current_temperature_isr[0],
+        current_temperature_bed_raw,current_temperature_bed_isr);
+    if (sensor_fault & 1) set_temp_error(TempErrorSource::hotend,0,TempErrorType::sensor);
+    if (sensor_fault & 2) set_temp_error(TempErrorSource::bed,0,TempErrorType::sensor);
 #endif
     temp_meas_ready = true;
 }
